@@ -1,4 +1,4 @@
-// خريطة الدورة كاملة. كل فصل جديد: غيّري status إلى "open" وأضيفي ملف data/chN.js (واختباراته في data/chN-quiz.js)
+// خريطة الدورة كاملة. كل فصل جديد: تغيير status إلى "open" وإضافة ملف data/chN.js (واختباراته في data/chN-quiz.js)
 window.EASPM = {
   parts: [
     { n: 1, title: "الفصل الأول", status: "soon" },
