@@ -254,6 +254,43 @@ h1:focus{outline:none}
 .rt[aria-pressed=true] b::after{content:"✓";margin-inline-start:2px}
 .rmsg{min-height:1.6em;margin-top:8px}
 @media(max-width:600px){.rate .rates{grid-template-columns:1fr}.lfind .search{max-width:none}}
+/* ── أدوات الفصلين الأول والثاني */
+.gears{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0 4px}
+.gear{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;border:2px solid var(--concrete);background:var(--bg);color:var(--ink);cursor:pointer;font:inherit;min-height:44px;position:relative}
+.gear .gc{font-size:34px;line-height:1;color:var(--soft);display:block}
+.gears.run .gear .gc{animation:spin 6s linear infinite}
+.gears.run .gear:nth-child(even) .gc{animation-direction:reverse}
+.gear .gn{position:absolute;top:18px;font-weight:700;font-size:13px}
+.gear .ge{font-size:11px;font-weight:700;line-height:1.2;text-align:center}
+.gear .ga{font-size:12px;color:var(--soft);line-height:1.3;text-align:center}
+.gear.on{border-color:var(--ink);background:var(--plane)}
+.gear.on .gc{color:var(--ink)}
+.gear.stop .gc{color:var(--red)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sorts{list-style:none;padding:0;margin:8px 0 0}
+.sitem{padding:12px 0;border-top:1px solid var(--line);margin:0}
+.thread{list-style:none;padding:0;margin:10px 0}
+.tstep{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--plane);margin:0}
+.tstep .tl{font-weight:700}.tstep .tl small{display:block;font-weight:400;font-size:12px;color:var(--soft)}
+.tstep .tv{font-size:15px}
+.tstep.lost{opacity:.45;background:transparent;border:1px dashed var(--concrete)}
+.tlink{text-align:center;margin:4px 0}
+.tlink .chip{min-height:34px;font-size:13px;padding:2px 12px}
+.tlink .chip.cut{background:var(--redbg);border-color:var(--red);color:var(--red)}
+.kt{width:100%;font-size:14px}
+.kt td,.kt th{padding:8px 6px}
+.kt tr.kon td{background:var(--greenbg)}
+.kt .km{display:block;font-size:12px;color:var(--soft);white-space:nowrap;margin-top:2px}
+.kt td:last-child,.kt th:last-child{text-align:center;width:64px}
+@media(max-width:600px){.gears{grid-template-columns:repeat(4,minmax(0,1fr))}.tstep{grid-template-columns:1fr;gap:2px}}
+/* ── مصادر أخرى */
+.src{border-top:2px solid var(--ink);padding-top:18px;margin-top:22px}
+.srcmeta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--line);border-radius:12px;overflow:hidden;margin:12px 0 0}
+.srcmeta div{background:var(--plane);padding:10px 12px}
+.srcmeta dt{font-size:13px;color:var(--soft)}
+.srcmeta dd{margin:2px 0 0;font-weight:700}
+.grid4:has(> :nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:820px){.grid4:has(> :nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}.grid4 > :nth-child(5):last-child{grid-column:1/-1}.srcmeta{grid-template-columns:1fr}}
 @media(max-width:820px){
  .track{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:10px}
  .track::before,.ph::after{display:none}
@@ -283,17 +320,20 @@ h1:focus{outline:none}
 <header class="top"><div class="wide">
  <a class="brand" href="#home">مرجع EASPM</a>
  <nav class="nav" aria-label="التنقل">
-  <a href="#home">الفصول</a><a href="#tools">الأدوات</a><a href="#glossary">القاموس</a><a href="#formulas">القوانين</a><a href="#cards">بطاقات المراجعة</a><a href="#review">الاختبار الشامل</a>
+  <a href="#home">الفصول</a><a href="#tools">الأدوات</a><a href="#glossary">القاموس</a><a href="#formulas">القوانين</a><a href="#cards">بطاقات المراجعة</a><a href="#sources">مصادر أخرى</a><a href="#review">الاختبار الشامل</a>
  </nav>
 </div></header>
 <main id="app"><div class="wrap"><p style="padding:40px 0">جارٍ التحميل…</p></div></main>
 <footer><div class="wide">
  <p>ملخص دراسي غير رسمي من إعداد وجدان عبدالكريم عابد، مبني على «الدورة الشاملة لمنصة EASPM» ضمن برنامج خريجي EASPM. ليس منشورًا رسميًا من إيثارين أدفايزرز، والأرجح دائمًا هو ما في الدورة والمنصة.</p>
- <p>هذه النسخة لا تتضمن اختبارات الدروس، فهي في الأكاديمية نفسها. وتقدّمك في القراءة يُحفظ في متصفحك على هذا الجهاز فقط.</p>
+ <p>هذه النسخة لا تتضمن اختبارات الدروس، فهي في الأكاديمية نفسها. وتقييمك الذاتي للدروس يُحفظ في متصفحك على هذا الجهاز فقط.</p>
 </div></footer>
 <script src="data/course.js"></script>
+<script src="data/ch1.js"></script>
+<script src="data/ch2.js"></script>
 <script src="data/ch3.js"></script>
 <script src="data/ch4.js"></script>
+<script src="data/sources.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

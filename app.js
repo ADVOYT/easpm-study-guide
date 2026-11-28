@@ -62,6 +62,7 @@ function route() {
   else if (h === 'cards') { html = cardsView(); init = initCards; }
   else if (h === 'review' && hasQuizzes) { html = reviewView(); init = initReview; }
   else if (h === 'tools') { html = toolsView(); init = bindJumps; }
+  else if (h === 'sources') { html = sourcesView(); init = bindJumps; }
   else { html = homeView(); init = initHome; }
   app.innerHTML = html;
   $$('.nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (h || 'home') || (h.startsWith('lesson-') || h.startsWith('part-')) && a.getAttribute('href') === '#home'));
@@ -111,10 +112,11 @@ function homeView() {
   </section>
   <section class="wide"><h2>أدوات المراجعة</h2>
     <div class="grid4">
-      <a class="tool" href="#tools"><b>الحاسبات والأدوات</b><span>القيمة المكتسبة، رادار الجدول، الالتزام، المخاطر</span></a>
+      <a class="tool" href="#tools"><b>الحاسبات والأدوات</b><span>أدوات تفاعلية من كل فصل في مكان واحد</span></a>
       <a class="tool" href="#glossary"><b>القاموس</b><span>${glossary().length} مصطلحًا بالعربي والإنجليزي</span></a>
       <a class="tool" href="#formulas"><b>القوانين والقواعد</b><span>كل المعادلات والحدود في صفحة</span></a>
       ${hasQuizzes ? '<a class="tool" href="#review"><b>الاختبار الشامل</b><span>أسئلة عشوائية من كل الدروس</span></a>' : '<a class="tool" href="#cards"><b>بطاقات المراجعة</b><span>وجه للمصطلح ووجه لتعريفه</span></a>'}
+      ${(D.sources || []).length ? `<a class="tool" href="#sources"><b>مصادر أخرى</b><span>${D.sources.length === 1 ? 'مصدر رسمي واحد' : `${D.sources.length} مصادر`} يكمّل الدورة، مع رابطه وملخصه</span></a>` : ''}
     </div></section>`;
 }
 // البحث برقم الدرس + التصفية باللون، والشرطان يجتمعان (AND)
@@ -281,6 +283,23 @@ function toolsView() {
   }).join('');
   const jump = chapters().length > 1 ? `<nav class="chips scroll" aria-label="الفصول">${chapters().map(c => `<button class="chip" data-jump="tools-${c.key}">الفصل ${c.n}</button>`).join('')}</nav>` : '';
   return `<section class="wrap lesson"><h1>الحاسبات والأدوات</h1><p class="soft">كل الأدوات التفاعلية من الدروس في مكان واحد. الأرقام في الأمثلة توضيحية.</p>${jump}${byCh}</section>`;
+}
+
+// ── مصادر أخرى
+function sourcesView() {
+  const S = D.sources || [];
+  if (!S.length) return `<section class="wrap lesson"><h1>مصادر أخرى</h1><p class="soft">ما فيه مصادر مضافة بعد.</p></section>`;
+  const card = s => `<article class="src" id="src-${s.id}">
+    <p class="pn">${esc(s.publisher)} · ${esc(s.meta)}</p>
+    <h2 style="margin-top:2px">${esc(s.title)} <span class="soft small" dir="ltr" style="font-weight:400">${esc(s.en || '')}</span></h2>
+    <dl class="srcmeta"><div><dt>اسم المصدر</dt><dd>${esc(s.title)}</dd></div><div><dt>الجهة</dt><dd>${esc(s.publisher)}</dd></div><div><dt>الرابط</dt><dd><a href="${s.url}" target="_blank" rel="noopener" dir="ltr">${esc(s.urlLabel || s.url)}</a></dd></div></dl>
+    <p style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><a class="btn" href="${s.url}" target="_blank" rel="noopener">الموقع الرسمي ↗</a>${s.file ? `<a class="btn ghost" href="${s.file}" download>تحميل الكتيّب (PDF)</a>` : ''}</p>
+    <p class="soft">${esc(s.intro)}</p>
+    ${s.related && s.related.length ? `<p class="small">يكمّل الدروس: ${s.related.map(id => { const l = findLesson(id); return l ? `<a href="#lesson-${id}">${l.n} ${esc(l.title)}</a>` : ''; }).filter(Boolean).join('، ')}</p>` : ''}
+    <nav class="chips scroll" aria-label="أقسام الملخص">${s.sections.map(x => `<button class="chip" data-jump="${s.id}-${x.id}">${esc(x.title.split(':')[0])}</button>`).join('')}</nav>
+    ${s.sections.map((x, i) => `<section class="sec" id="${s.id}-${x.id}"><p class="pn">${i + 1} من ${s.sections.length}</p><h3 style="font-size:21px">${esc(x.title)}</h3><div class="body">${x.body}</div>${x.lesson && findLesson(x.lesson) ? `<p class="small soft">مرتبط بالدرس <a href="#lesson-${x.lesson}">${findLesson(x.lesson).n} ${esc(findLesson(x.lesson).title)}</a></p>` : ''}</section>`).join('')}
+  </article>`;
+  return `<section class="wrap lesson"><h1>مصادر أخرى</h1><p class="soft" style="font-size:18px">مراجع رسمية تكمّل الدورة. لكل مصدر: اسمه، والجهة التي أصدرته، ورابطه، وملخص مرتب لمحتواه.</p>${S.map(card).join('')}</section>`;
 }
 
 // ── القاموس
@@ -837,6 +856,229 @@ W.claims = el => {
   };
   el.addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (!b) return; st = +b.dataset.to; draw(); });
   draw();
+};
+
+// ══════════ أدوات الفصلين الأول والثاني ══════════
+// تروس إيثارين السبعة: اختيار ترس يعرض وصفه، وإيقافه يوقف السلسلة كلها
+W.gears = el => {
+  const G = [
+    ['Clarity', 'تحديد النية', 'وضوح الغاية: مواءمة القادة على السبب، وتحديد نتائج قابلة للقياس فعلًا.'],
+    ['Prioritisation', 'اختيار ما يهم', 'من كل ما يمكن عمله، نختار ما يهم فعلًا.'],
+    ['Governance', 'حواجز لا روتين', 'أطر قرار وحدود مخاطر ومسارات تصعيد تتيح السرعة، لا طبقات موافقة تبطئها.'],
+    ['Execution Flow', 'تنفيذ بإيقاع', 'إيقاع يمكن التنبؤ به: ترابطات نديرها ولا نفاجأ بها، فيبقى التنفيذ في موعده.'],
+    ['Adoption', 'هندسة الجاهزية', 'تجهيز الناس والعمل لاستخدام ما يُسلَّم، بدل انتظار التبني ليحدث وحده.'],
+    ['Realisation', 'إثبات القيمة لا الإنجاز', 'النجاح يُثبت بقيمة مقيسة، لا بقائمة مهام مكتملة.'],
+    ['Continuous Improvement', 'ترسيخ التعلم', 'ما نتعلمه في دورة يدخل الدورة التي تليها.']
+  ];
+  let sel = 0, stopped = -1;
+  el.innerHTML = `<h3 class="wt">تروس التنفيذ السبعة</h3><p class="soft small">اختيار ترس يعرض وصفه. وزر الإيقاف يوضح ليش هي «سلسلة قيمة لا نموذج مراحل».</p>
+    <div class="gears" role="group" aria-label="التروس السبعة"></div>
+    <div class="gdet"></div><div class="presets"><button class="btn ghost" data-stop>ماذا لو وقف هذا الترس؟</button></div><p class="msg small"></p>`;
+  const draw = () => {
+    const run = stopped < 0;
+    $('.gears', el).className = `gears${run && !reduce ? ' run' : ''}`;
+    $('.gears', el).innerHTML = G.map((g, i) => `<button class="gear${i === sel ? ' on' : ''}${!run ? ' stop' : ''}" data-g="${i}" aria-pressed="${i === sel}"><span class="gc" aria-hidden="true">⚙</span><span class="gn">${i + 1}</span><span class="ge" dir="ltr">${g[0]}</span><span class="ga">${g[1]}</span></button>`).join('');
+    const g = G[sel];
+    $('.gdet', el).innerHTML = `<p style="margin:10px 0 0"><b>الترس ${sel + 1}: <bdi dir="ltr">${g[0]}</bdi>، ${g[1]}</b></p><p class="small" style="margin:4px 0 0">${g[2]}</p>`;
+    $('[data-stop]', el).textContent = run ? 'ماذا لو وقف هذا الترس؟' : 'شغّل السلسلة من جديد';
+    $('.msg', el).innerHTML = run ? 'كل التروس تدور مع بعض، ولا يوجد ترس «خلصنا منه».' : `وقف الترس ${stopped + 1} (<bdi dir="ltr">${G[stopped][0]}</bdi>)، فوقفت التروس السبعة كلها. هذا معنى «كل ترس يجب أن يستمر في الدوران».`;
+  };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-g]'); if (b) { sel = +b.dataset.g; draw(); return; }
+    if (e.target.closest('[data-stop]')) { stopped = stopped < 0 ? sel : -1; draw(); }
+  });
+  draw();
+};
+
+// تصنيف: المستويات الأربعة، وسلسلة القياس
+W.sorter = el => {
+  const sets = {
+    lv: { name: 'المستويات الأربعة', cats: ['مشروع', 'برنامج', 'محفظة', 'عمليات'], items: [
+      ['بوابة التراخيص الإلكترونية، المرحلة الثانية: نطاق محدد، وتنتهي حين يُقبل', 0, 'جهد مؤقت بنطاق محدد ينتهي بقبوله، ويقدّم مُخرَجًا: مشروع.'],
+      ['البوابة والتطبيق والتكامل وتدريب الموظفين، تُدار معًا لخفض زمن الترخيص', 1, 'مكوّنات مترابطة تُدار معًا لمنفعة لا يحققها أي منها بمفرده: برنامج.'],
+      ['كل ما اختارت الجهة تمويله هذا العام، مترابطًا وغير مترابط، يتنافس على نفس المال والناس', 2, 'اختيار وتوازن تحت طاقة وتمويل، ولا يُشترط الترابط: محفظة.'],
+      ['إصدار التراخيص اليومي في مركز الخدمة', 3, 'عمل متكرر مستمر بلا تاريخ انتهاء، وهنا تُجنى منافع البوابة: عمليات تشغيلية.'],
+      ['تحديث سياسة المشتريات واعتمادها', 0, 'سياسة جديدة تُسلَّم وفق معيار متفق عليه: مُخرَج مشروع.'],
+      ['مركز الاتصال الذي يستقبل مكالمات المستفيدين كل يوم', 3, 'مستمر ومتكرر ويُقاس بالكفاءة والموثوقية: عمليات تشغيلية.']
+    ] },
+    ch: { name: 'سلسلة القياس', cats: ['مُخرَج', 'نتيجة', 'منفعة', 'هدف استراتيجي'], items: [
+      ['تسليم بوابة التراخيص الإلكترونية', 0, 'شيء يسلّمه المشروع ويُعدّ يوم التسليم: مُخرَج.'],
+      ['صار 70% من الطلبات تُقدَّم إلكترونيًا بدل الحضور', 1, 'تغيّر في السلوك لأن المخرج قيد الاستخدام: نتيجة.'],
+      ['متوسط أيام الترخيص نزل من 21 إلى 12.4 وثبت، ولها مالك محدد', 2, 'قيمة مقيسة لها خط أساس ومستهدف ومالك: منفعة.'],
+      ['خفض زمن إصدار التراخيص بنسبة 40%', 3, 'سبب تمويل كل ذلك، يملكه تنفيذي: هدف استراتيجي.'],
+      ['تدريب 200 موظف على النظام الجديد', 0, '«فريق مدرّب» مثال صريح على المخرج.'],
+      ['انخفاض معدل الأخطاء في الطلبات بعد التشغيل', 1, 'معدل الخطأ من أمثلة النتيجة: ما يتغير بسبب الاستخدام.']
+    ] }
+  };
+  let mode = 'lv'; const ans = { lv: {}, ch: {} };
+  el.innerHTML = `<h3 class="wt">صنّف الأمثلة</h3><p class="soft small">لكل مثال اختيار واحد، ومعه تفسير فوري.</p>
+    <div class="presets"><button class="chip on" data-m="lv">المستويات الأربعة</button><button class="chip" data-m="ch">سلسلة القياس</button></div>
+    <p class="score small"></p><ol class="sorts"></ol>`;
+  const draw = () => {
+    const S = sets[mode], A = ans[mode];
+    const done = Object.keys(A).length, ok = Object.entries(A).filter(([i, v]) => S.items[i][1] === v).length;
+    $('.score', el).textContent = done ? `${ok} صحيحة من ${done}، والمجموع ${S.items.length}.` : `${S.items.length} أمثلة.`;
+    $('.sorts', el).innerHTML = S.items.map((it, i) => {
+      const v = A[i], has = v != null;
+      return `<li class="sitem"><p class="q" style="margin:0 0 6px">${esc(it[0])}</p><div class="opts" style="display:flex;flex-wrap:wrap;gap:6px">${S.cats.map((c, j) => `<button class="opt" style="flex:1 1 auto;min-width:96px" data-i="${i}" data-v="${j}" ${has ? 'disabled' : ''}>${c}</button>`).join('')}</div>${has ? `<p class="small" style="margin:6px 0 0"><b class="${it[1] === v ? 'ok-t' : ''}" style="${it[1] === v ? '' : 'color:var(--red)'}">${it[1] === v ? 'صحيح.' : `الأدق: ${S.cats[it[1]]}.`}</b> ${esc(it[2])}</p>` : ''}</li>`;
+    }).join('');
+    $$('.sorts .opt', el).forEach(b => { const i = +b.dataset.i, j = +b.dataset.v, v = A[i]; if (v == null) return; b.classList.add(j === S.items[i][1] ? 'ok' : j === v ? 'no' : 'dim'); });
+  };
+  el.addEventListener('click', e => {
+    const m = e.target.closest('[data-m]'); if (m) { mode = m.dataset.m; $$('[data-m]', el).forEach(x => x.classList.toggle('on', x === m)); draw(); return; }
+    const b = e.target.closest('.sorts .opt'); if (!b || b.disabled) return;
+    ans[mode][+b.dataset.i] = +b.dataset.v; draw();
+  });
+  draw();
+};
+
+// الخيط الذهبي: كسر أي رابط يوضح أين يتوقف التتبع
+W.thread = el => {
+  const steps = [
+    ['الهدف', 'خريطة الاستراتيجية', 'خفض زمن إصدار التراخيص بنسبة 40%'],
+    ['المقياس', 'مؤشرات الأداء', 'متوسط أيام الترخيص: خط الأساس 21، والمستهدف 12'],
+    ['المحفظة', 'المحافظ', 'الخدمات الحضرية 2026'],
+    ['البرنامج', 'البرامج', 'التراخيص الرقمية'],
+    ['المشروع', 'المشاريع', 'بوابة التراخيص الإلكترونية، المرحلة الثانية'],
+    ['المنفعة', 'المنافع', 'أيام الترخيص مقيسة وثابتة عند 12.4'],
+    ['الدليل', 'الأدلة', 'محضر القبول الموقّع، والقراءات الشهرية التي تسنده']
+  ];
+  const why = [
+    'هدف بلا مقياس: «خفض الزمن 40%» يبقى شعارًا، وما نعرف وين وصلنا.',
+    'مقياس بلا محفظة تخدمه: الخريطة تنبّه بشريط «أهداف بلا محفظة تخدمها».',
+    'مال مخصص في المحفظة، لكن ما نعرف أي تغيير منسّق يصرفه.',
+    'برنامج بلا مشاريع مرتبطة: ما نعرف أي مخرج يبني القدرة.',
+    'المشروع سلّم البوابة وانغلق، والمنفعة ما انسجلت: «المنافع بلا مالك».',
+    'منفعة مسجلة بلا وثيقة خلفها: تظهر كادّعاء، والمنصة تعرضها كذلك عن قصد.'
+  ];
+  const cut = new Set();
+  el.innerHTML = `<h3 class="wt">من هدف معلن إلى الدليل الذي يسنده</h3><p class="soft small">مثال الدرس. الضغط على أي رابط يقطعه، فيظهر وين يتوقف التتبع.</p><ol class="thread"></ol><p class="msg"></p>`;
+  const draw = () => {
+    const first = Math.min(...cut, 99);
+    $('.thread', el).innerHTML = steps.map((s, i) => `<li class="tstep${i > first ? ' lost' : ''}"><span class="tl">${s[0]}<small>${s[1]}</small></span><span class="tv">${esc(s[2])}</span></li>${i < steps.length - 1 ? `<li class="tlink"><button class="chip${cut.has(i) ? ' cut' : ''}" data-l="${i}" aria-pressed="${cut.has(i)}">${cut.has(i) ? '✕ مقطوع' : '↓ مرتبط'}</button></li>` : ''}`).join('');
+    $('.msg', el).innerHTML = !cut.size ? '<span class="stat green">الخيط متصل</span> من الرقم على لوحة القيادة حتى الوثيقة. وكل خطوة سجل له مالك وحالة ومسار تدقيق.'
+      : `<span class="stat red">التتبع يتوقف عند «${steps[first][0]}»</span> ${why[first]}${cut.size > 1 ? ` <span class="soft">(والروابط المقطوعة: ${cut.size})</span>` : ''}`;
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; const i = +b.dataset.l; cut.has(i) ? cut.delete(i) : cut.add(i); draw(); });
+  draw();
+};
+
+// لون المقياس: النسبة والعتبات والاتجاه
+W.kpicolor = el => {
+  const presets = [
+    { n: '62 من 100', v: [62, 100, 'hi', false] },
+    { n: '84 من 100', v: [84, 100, 'hi', false] },
+    { n: '105 من 100', v: [105, 100, 'hi', false] },
+    { n: 'الأقل أفضل: 12 يومًا مقابل 10', v: [12, 10, 'lo', false] },
+    { n: 'بلا قراءة', v: ['', 100, 'hi', true] }
+  ];
+  el.innerHTML = `<h3 class="wt">كيف يكتسب المقياس لونه</h3><p class="soft small">العتبات الافتراضية 0.90 و0.75، ويمكن تغييرها لكل مقياس.</p>
+    <div class="presets">${presets.map((p, i) => `<button class="chip${i ? '' : ' on'}" data-p="${i}">${esc(p.n)}</button>`).join('')}</div>
+    <div class="resgrid"><div class="form">
+      <label>القراءة<input type="number" step="any" data-k="r" inputmode="decimal"></label>
+      <label>المستهدف<input type="number" step="any" data-k="t" inputmode="decimal"></label>
+      <label>الاتجاه<select data-k="d"><option value="hi">الأعلى أفضل</option><option value="lo">الأقل أفضل</option></select></label>
+      <label class="small soft" style="flex-direction:row;align-items:center;gap:8px;margin-top:26px"><input type="checkbox" data-k="n" style="width:20px;height:20px"> لا توجد قراءة</label>
+      <label>عتبة الأخضر<input type="number" step="0.01" data-k="g" value="0.90" inputmode="decimal"></label>
+      <label>عتبة الكهرماني<input type="number" step="0.01" data-k="a" value="0.75" inputmode="decimal"></label>
+    </div><div><span class="stat st"></span><p class="line small" style="margin-top:10px"></p>
+      <div class="mwrap"><div class="meter mt"></div><span class="mk"></span></div><div class="ticks tk"></div></div></div>`;
+  const k = n => $(`[data-k="${n}"]`, el);
+  const set = v => { k('r').value = v[0]; k('t').value = v[1]; k('d').value = v[2]; k('n').checked = v[3]; };
+  const calc = () => {
+    const none = k('n').checked || k('r').value === '', r = +k('r').value, t = +k('t').value, lo = k('d').value === 'lo';
+    let g = +k('g').value, a = +k('a').value; if (!(g > 0)) g = 0.9; if (!(a >= 0) || a > g) a = Math.min(0.75, g);
+    const MAX = 1.2, pc = x => `${Math.min(x, MAX) / MAX * 100}%`;
+    $('.mt', el).innerHTML = `<i style="width:${pc(a)};background:var(--red)"></i><i style="width:calc(${pc(g)} - ${pc(a)});background:var(--amber)"></i><i style="flex:1;background:var(--green)"></i>`;
+    $('.tk', el).innerHTML = `<span style="left:0;transform:none">0</span><span style="left:${pc(a)}">${fmt(a)}</span><span style="left:${pc(g)}">${fmt(g)}</span><span style="left:100%;transform:translateX(-100%)">1.20+</span>`;
+    const st = $('.st', el), line = $('.line', el), mk = $('.mk', el);
+    if (none) { st.className = 'stat st'; st.textContent = 'غير متاح'; line.textContent = 'ما في قراءة، فالمقياس يبقى بلا لون. المنصة لا تقدّر ولا تكرر قراءة قديمة.'; mk.style.display = 'none'; return; }
+    if (!(t > 0) || (lo && !(r > 0)) || (!lo && r < 0)) { st.className = 'stat st'; st.textContent = '—'; line.textContent = lo && r === 0 ? 'قراءة صفر في مقياس الأقل أفضل لا تعطي نسبة قابلة للقسمة.' : 'المستهدف لازم يكون أكبر من صفر.'; mk.style.display = 'none'; return; }
+    const ratio = lo ? t / r : r / t;
+    const v = ratio >= g ? ['green', 'على المسار'] : ratio >= a ? ['amber', 'تحت المراقبة'] : ['red', 'متعثر'];
+    st.className = `stat st ${v[0]}`; st.textContent = v[1];
+    line.innerHTML = `${lo ? 'الأقل أفضل، فالنسبة معكوسة: المستهدف ÷ القراءة' : 'النسبة = القراءة ÷ المستهدف'} = <bdi dir="ltr">${lo ? `${fmtN(t)} ÷ ${fmtN(r)}` : `${fmtN(r)} ÷ ${fmtN(t)}`} = ${fmt(ratio)}</bdi>`;
+    mk.style.display = ''; mk.style.left = pc(ratio);
+  };
+  el.addEventListener('input', calc); el.addEventListener('change', calc);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; $$('[data-p]', el).forEach(x => x.classList.toggle('on', x === b)); set(presets[+b.dataset.p].v); calc(); });
+  set(presets[0].v); calc();
+};
+
+// محسّن المحفظة: حقيبة حقيقية على مرشحي الدرس الثمانية
+W.knap = el => {
+  const C = [
+    ['نظام إدارة تجربة المستفيد', 6.0, 88, 'OBJ-2'], ['مركز عمليات الأمن السيبراني', 7.2, 85, 'OBJ-3'],
+    ['منصة التوقيع الرقمي الموحد', 4.5, 82, 'OBJ-3'], ['روبوتات أتمتة العمليات (RPA)', 3.2, 79, 'OBJ-3'],
+    ['توسعة بحيرة البيانات، المرحلة الثانية', 8.5, 75, 'OBJ-3'], ['أكاديمية الذكاء الاصطناعي الداخلية', 2.8, 71, 'OBJ-5'],
+    ['تطبيق الخدمات الميدانية', 3.8, 62, 'OBJ-2'], ['منصة إدارة الشراكات', 2.2, 58, 'OBJ-4']
+  ];
+  const T = C.map(c => Math.round(c[1] * 10));
+  const best = cap => { // برمجة ديناميكية بأعشار المليون: أعلى قيمة، وعند التساوي أقل كلفة
+    const W0 = Math.max(0, Math.floor(cap * 10 + 1e-9)), dp = Array(W0 + 1).fill(0), keep = C.map(() => Array(W0 + 1).fill(false));
+    C.forEach((c, i) => { for (let w = W0; w >= T[i]; w--) { const nv = dp[w - T[i]] + c[2]; if (nv > dp[w]) { dp[w] = nv; keep[i][w] = true; } } });
+    const pick = new Set(); let w = W0; for (let i = C.length - 1; i >= 0; i--) if (keep[i][w]) { pick.add(i); w -= T[i]; }
+    return pick;
+  };
+  const greedy = cap => { const pick = new Set(); let used = 0; C.map((c, i) => i).sort((x, y) => C[y][2] - C[x][2]).forEach(i => { if (used + C[i][1] <= cap + 1e-9) { pick.add(i); used += C[i][1]; } }); return pick; };
+  const sum = (s, j) => [...s].reduce((n, i) => n + C[i][j], 0);
+  const objs = s => new Set([...s].map(i => C[i][3])).size;
+  let cap = 12; const mine = new Set();
+  el.innerHTML = `<h3 class="wt">محسّن المحفظة</h3><p class="soft small">المرشحون الثمانية من الدرس (الكلفة بالمليون، والقيمة من 100). المحسّن يجرّب كل التوليفات ويختار الأعلى قيمة ضمن السقف.</p>
+    <div class="presets">${[[12, 'متحفظ 12'], [22, 'الأساسية 22'], [34, 'طموح 34']].map(([v, n], i) => `<button class="chip${i ? '' : ' on'}" data-c="${v}">${n}</button>`).join('')}</div>
+    <label class="small soft" style="display:flex;align-items:center;gap:10px">السقف<input type="range" min="0" max="40" step="0.1" class="cap" style="flex:1" aria-label="سقف الميزانية بالمليون"><b class="capv" dir="ltr" style="min-width:70px"></b></label>
+    <div class="kpis kk"></div>
+    <div style="overflow-x:auto"><table class="kt" style="margin-top:12px"><thead><tr><th>المرشح</th><th>المحسّن</th><th>اختياري</th></tr></thead><tbody></tbody></table></div>
+    <p class="line small"></p><p class="mine small"></p>`;
+  const draw = () => {
+    const opt = best(cap), gr = greedy(cap), oc = sum(opt, 1), ov = sum(opt, 2);
+    $('.cap', el).value = cap; $('.capv', el).textContent = `${fmt(cap, 1)} M`;
+    $('.kk', el).innerHTML = `<div><dt>المستغل</dt><dd>${fmt(oc, 1)}<small style="font-size:13px;color:var(--soft)"> (${cap > 0 ? Math.round(oc / cap * 100) : 0}%)</small></dd></div><div><dt>الممولة</dt><dd>${opt.size}/8</dd></div><div><dt>إجمالي القيمة</dt><dd class="green">${ov}</dd></div><div><dt>الأهداف المغطاة</dt><dd>${objs(opt)}</dd></div>`;
+    $('.kt tbody', el).innerHTML = C.map((c, i) => `<tr class="${opt.has(i) ? 'kon' : ''}"><td><b style="font-weight:500">${esc(c[0])}</b><span class="km">الكلفة <bdi dir="ltr">${fmt(c[1], 1)}</bdi> · القيمة ${c[2]} · <bdi dir="ltr">${c[3]}</bdi></span></td><td style="white-space:nowrap">${opt.has(i) ? '<span class="ok-t">✓ ممول</span>' : '<span class="soft">—</span>'}</td><td><input type="checkbox" data-i="${i}" ${mine.has(i) ? 'checked' : ''} aria-label="اختياري: ${esc(c[0])}" style="width:20px;height:20px"></td></tr>`).join('');
+    $('.line', el).innerHTML = `القيمة لكل مليون: <bdi dir="ltr">${oc ? fmt(ov / oc, 1) : '—'}</bdi>. وللمقارنة، الترتيب بالقيمة من الأعلى مع تخطي ما لا يسع يعطي <b>${sum(gr, 2)}</b> بكلفة <bdi dir="ltr">${fmt(sum(gr, 1), 1)}</bdi>${sum(gr, 2) < ov ? '، أي أقل من المحسّن.' : '، ويتساوى هنا مع المحسّن.'}`;
+    const mc = sum(mine, 1), mv = sum(mine, 2);
+    $('.mine', el).innerHTML = !mine.size ? 'جرّبوا تختارون توليفة بأنفسكم من عمود «اختياري» وقارنوها بالمحسّن.'
+      : mc > cap + 1e-9 ? `<span class="stat red">فوق السقف</span> اختياركم كلفته <bdi dir="ltr">${fmt(mc, 1)}</bdi> والسقف <bdi dir="ltr">${fmt(cap, 1)}</bdi>.`
+      : `<span class="stat ${mv >= ov ? 'green' : 'amber'}">اختياركم: ${mv}</span> بكلفة <bdi dir="ltr">${fmt(mc, 1)}</bdi>، ${mv >= ov ? 'وهذا أفضل ما يمكن عند هذا السقف.' : `والمحسّن يصل إلى ${ov}.`}`;
+  };
+  el.addEventListener('input', e => { if (e.target.classList.contains('cap')) { cap = +e.target.value; $$('[data-c]', el).forEach(x => x.classList.toggle('on', +x.dataset.c === cap)); draw(); } });
+  el.addEventListener('change', e => { const c = e.target.closest('[data-i]'); if (!c) return; const i = +c.dataset.i; c.checked ? mine.add(i) : mine.delete(i); draw(); });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cap = +b.dataset.c; $$('[data-c]', el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  draw();
+};
+
+// نسبة تحقق المنفعة، ومقارنتها بعتبات المقياس
+W.benefit = el => {
+  const presets = [
+    { n: 'وفورات تشغيلية', v: [4.2, 12, 'مليون ريال'] },
+    { n: 'خفض استهلاك الطاقة', v: [2.1, 3.5, 'مليون ريال'] },
+    { n: 'خفض زمن الخدمات', v: [35, 60, '%'] },
+    { n: 'جاهزية القدرات الرقمية', v: [47, 80, '%'] }
+  ];
+  el.innerHTML = `<h3 class="wt">شريط المنفعة</h3><p class="soft small">أمثلة من سجل المنافع في الدرس. شخص يحدّث القيمة المحققة، والنسبة تُحسب منها.</p>
+    <div class="presets">${presets.map((p, i) => `<button class="chip${i ? '' : ' on'}" data-p="${i}">${esc(p.n)}</button>`).join('')}</div>
+    <div class="resgrid"><div class="form">
+      <label>القيمة المحققة<input type="number" min="0" step="any" data-k="r" inputmode="decimal"></label>
+      <label>القيمة المستهدفة<input type="number" min="0" step="any" data-k="t" inputmode="decimal"></label>
+    </div><div><span class="stat st"></span><p class="line small" style="margin-top:10px"></p>
+      <div class="mwrap"><div class="meter"><i style="width:35%;background:var(--red)"></i><i style="width:25%;background:var(--amber)"></i><i style="width:40%;background:var(--green)"></i></div><span class="mk"></span></div>
+      <div class="ticks"><span style="left:0;transform:none">0</span><span style="left:35%">35%</span><span style="left:60%">60%</span><span style="left:100%;transform:translateX(-100%)">100%</span></div>
+      <p class="cmp small soft" style="margin-top:8px"></p></div></div>`;
+  const k = n => $(`[data-k="${n}"]`, el); let unit = '';
+  const set = v => { k('r').value = v[0]; k('t').value = v[1]; unit = v[2]; };
+  const calc = () => {
+    const r = +k('r').value, t = +k('t').value, st = $('.st', el), mk = $('.mk', el);
+    if (!(t > 0) || !(r >= 0)) { st.className = 'stat st'; st.textContent = '—'; $('.line', el).textContent = 'المستهدف لازم يكون أكبر من صفر.'; $('.cmp', el).textContent = ''; mk.style.display = 'none'; return; }
+    const p = r / t * 100, v = p >= 60 ? ['green', 'أخضر'] : p >= 35 ? ['amber', 'كهرماني'] : ['red', 'أحمر'];
+    st.className = `stat st ${v[0]}`; st.textContent = `${v[1]}: ${Math.round(p)}%`;
+    $('.line', el).innerHTML = `نسبة التحقق = <bdi dir="ltr">${fmtN(r)} ÷ ${fmtN(t)} × 100 = ${fmtN(p)}%</bdi>${unit ? ` <span class="soft">(الوحدة: ${unit})</span>` : ''}`;
+    mk.style.display = ''; mk.style.left = `${Math.min(p, 100)}%`;
+    const q = p / 100, kv = q >= 0.9 ? 'على المسار' : q >= 0.75 ? 'تحت المراقبة' : 'متعثر';
+    $('.cmp', el).textContent = `للمقارنة فقط: لو طبّقنا عتبات المقياس (0.90 و0.75) لصار «${kv}». عتبات المنفعة غير عتبات المقياس.`;
+  };
+  el.addEventListener('input', () => { unit = ''; $$('[data-p]', el).forEach(x => x.classList.remove('on')); calc(); });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; $$('[data-p]', el).forEach(x => x.classList.toggle('on', x === b)); set(presets[+b.dataset.p].v); calc(); });
+  set(presets[0].v); calc();
 };
 
 route();
