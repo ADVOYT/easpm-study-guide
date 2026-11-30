@@ -46,6 +46,7 @@ const findLesson = id => allLessons().find(l => l.id === id);
 const glossary = () => chapters().flatMap(c => c.glossary || []);
 // الاختبارات في ملف منفصل؛ النسخة العامة لا تحمّله، فتختفي كل أجزاء الاختبار
 const quizOf = id => (D.quizzes && D.quizzes[id]) || [];
+const checksOf = id => (D.checks && D.checks[id]) || [];
 const hasQuizzes = allLessons().some(l => quizOf(l.id).length);
 if (!hasQuizzes) $$('.nav a[href="#review"]').forEach(a => a.remove());
 let cleanups = [];
@@ -147,7 +148,7 @@ function initHome() {
 // ── صفحة الفصل
 function chapterView(key) {
   const c = D.chapters[key]; if (!c) return notFound();
-  const rows = c.lessons.map(l => `<a class="lrow" href="#lesson-${l.id}"><span class="n">${l.n}</span><span><h3>${esc(l.title)}</h3><p>${esc(l.idea)}</p></span><span class="meta">${mBadge(l.id)}${!quizOf(l.id).length ? '' : `<br>${S.best[l.id] != null ? `أفضل نتيجة ${S.best[l.id]}/${quizOf(l.id).length}` : `${quizOf(l.id).length} أسئلة`}`}</span></a>`).join('');
+  const rows = c.lessons.map(l => `<a class="lrow" href="#lesson-${l.id}"><span class="n">${l.n}</span><span><h3>${esc(l.title)}</h3><p>${esc(l.idea)}</p></span><span class="meta">${mBadge(l.id)}${!quizOf(l.id).length ? '' : `<br>${S.best[l.id] != null ? `أفضل نتيجة ${S.best[l.id]}/${quizOf(l.id).length}` : `${quizOf(l.id).length} أسئلة`}`}${S.best['c:' + l.id] != null ? `<br>تحقق من فهمك ${S.best['c:' + l.id]}/${checksOf(l.id).length}` : ''}</span></a>`).join('');
   return `<section class="wrap lesson">
     <p class="crumb"><a href="#home">الفصول</a></p>
     <h1>الفصل ${c.n}: ${esc(c.title)}</h1>
@@ -176,10 +177,11 @@ function lessonView(id) {
     <h1><span class="ln">${L.n}</span>${esc(L.title)}</h1>
     <div class="idea"><span class="lab">الفكرة في جملة</span><p>${esc(L.idea)}</p></div>
     <p class="roles">لمن: <b>${esc(L.roles.for)}</b> · على الشاشة: <b>${esc(L.roles.screen)}</b> · إعداد مساحة العمل: <b>${esc(L.roles.setup)}</b></p>
-    <nav class="chips scroll" aria-label="أجزاء الدرس">${L.parts.map((p, k) => `<button class="chip" data-jump="p${k}">${k + 1}. ${esc(p.title)}</button>`).join('')}<button class="chip" data-jump="sum">الخلاصة</button>${quizOf(id).length ? '<button class="chip" data-jump="quiz">الاختبار</button>' : ''}<button class="chip" data-jump="rate">تقييمك</button></nav>
+    <nav class="chips scroll" aria-label="أجزاء الدرس">${L.parts.map((p, k) => `<button class="chip" data-jump="p${k}">${k + 1}. ${esc(p.title)}</button>`).join('')}<button class="chip" data-jump="sum">الخلاصة</button>${quizOf(id).length ? '<button class="chip" data-jump="quiz">الاختبار</button>' : ''}${checksOf(id).length ? '<button class="chip" data-jump="check">تحقق من فهمك</button>' : ''}<button class="chip" data-jump="rate">تقييمك</button></nav>
     ${L.parts.map((p, k) => partHTML(p, k)).join('')}
     <section id="sum" class="sec"><h2>الخلاصة في خمس نقاط</h2><ol class="sumlist">${L.summary.map(s => `<li>${esc(s)}</li>`).join('')}</ol></section>
-    ${quizOf(id).length ? `<section id="quiz" class="sec"><h2>اختبار الدرس</h2><p class="soft">${quizOf(id).length} أسئلة من اختبار الدرس. الخيارات مرتبة عشوائيًا، ومع كل إجابة شرح.</p><div class="quizhost"></div></section>` : `<p class="note small">اختبار هذا الدرس تجدونه في الأكاديمية نفسها، وهذه النسخة لا تتضمنه.</p>`}
+    ${quizOf(id).length ? `<section id="quiz" class="sec"><h2>اختبار الدرس</h2><p class="soft">${quizOf(id).length} أسئلة من اختبار الدرس، ومع كل إجابة شرح. ومع كل إعادة يتغيّر ترتيب الأسئلة ومكان الإجابة الصحيحة.</p><div class="quizhost"></div></section>` : `<p class="note small">اختبار هذا الدرس تجدونه في الأكاديمية نفسها، وهذه النسخة لا تتضمنه.</p>`}
+    ${checksOf(id).length ? `<section id="check" class="sec"><h2>تحقق من فهمك</h2><p class="soft">${checksOf(id).length} أسئلة إضافية لتثبيت أهم معلومات الدرس. اختيارية، ولا يتوقف عليها الانتقال للدرس التالي.</p><div class="checkhost"></div></section>` : ''}
     <section id="rate" class="sec rate"><h2>تقييمك الذاتي</h2>
       <p class="soft">بعد الدرس: كم أتقنته؟ التقييم يُحفظ في هذا المتصفح، ويلوّن الدرس في فهرس الرئيسية، ويمكن تغييره في أي وقت.</p>
       <div class="rates" role="group" aria-label="مستوى الإتقان">${['g', 'y', 'r'].map(k => `<button class="rt ${k}" data-m="${k}" aria-pressed="${mOf(id) === k}"><b>${mDot(k)}${LV[k].t}</b><span>${LV[k].d}</span></button>`).join('')}</div>
@@ -241,11 +243,12 @@ function initLesson(id) {
     msg.textContent = S.m[id] ? `انحفظ: ${LV[k].t}. يظهر الدرس بهذا اللون في فهرس الرئيسية.` : 'انلغى التقييم.';
   }));
   const qh = $('.quizhost', app); if (qh) runQuiz(qh, quizOf(id), id);
+  const ch = $('.checkhost', app); if (ch) runQuiz(ch, checksOf(id), 'c:' + id);
 }
 
 // ── الاختبار (لكل درس)
-function qCard(q, qi, order) {
-  return `<div class="qcard" data-q="${qi}"><p class="q"><span class="qn">${qi + 1}</span>${esc(q.q)}</p><div class="opts">${order.map(oi => `<button class="opt" data-oi="${oi}">${esc(q.opts[oi][0])}</button>`).join('')}</div><div class="fb" hidden></div></div>`;
+function qCard(q, qi, order, num = qi) {
+  return `<div class="qcard" data-q="${qi}"><p class="q"><span class="qn">${num + 1}</span>${esc(q.q)}</p><div class="opts">${order.map(oi => `<button class="opt" data-oi="${oi}">${esc(q.opts[oi][0])}</button>`).join('')}</div><div class="fb" hidden></div></div>`;
 }
 function answerCard(card, q, b) {
   const oi = +b.dataset.oi, ok = oi === q.a;
@@ -254,15 +257,25 @@ function answerCard(card, q, b) {
   fb.innerHTML = `<p class="verdict ${ok ? 'g' : 'r'}">${ok ? 'إجابة صحيحة' : 'إجابة غير صحيحة'}</p><p>${esc(q.why)}</p>${!ok && q.opts[oi][1] ? `<p class="soft">عن اختيارك: ${esc(q.opts[oi][1])}</p>` : ''}`;
   return ok;
 }
-function runQuiz(host, qs, key) {
+// خلط يضمن ترتيبًا مختلفًا عن السابق (إن أمكن)
+const shuffleNew = (arr, prev) => { if (arr.length < 2 || !prev) return shuffle(arr); let o; do { o = shuffle(arr); } while (o.join() === prev.join()); return o; };
+// ترتيب خيارات يضمن أن الإجابة الصحيحة لا تبقى في مكانها السابق
+const optOrder = (q, prevPos) => { const idx = q.opts.map((_, i) => i); let o; do { o = shuffle(idx); } while (prevPos != null && o.indexOf(q.a) === prevPos); return o; };
+function runQuiz(host, qs, key, prev) {
   let answered = 0, right = 0;
-  host.innerHTML = `<p class="qscore" aria-live="polite"></p>` + qs.map((q, qi) => qCard(q, qi, shuffle(q.opts.map((_, i) => i)))).join('') + `<div class="qend" hidden></div>`;
+  // المحاولة الأولى بترتيب الأسئلة الأصلي، وكل إعادة بترتيب جديد
+  const qOrder = prev ? shuffleNew(qs.map((_, i) => i), prev.qOrder) : qs.map((_, i) => i);
+  const pos = {};
+  host.innerHTML = `<p class="qscore" aria-live="polite"></p>` + qOrder.map((qi, k) => {
+    const o = optOrder(qs[qi], prev ? prev.pos[qi] : null); pos[qi] = o.indexOf(qs[qi].a);
+    return qCard(qs[qi], qi, o, k);
+  }).join('') + `<div class="qend" hidden></div>`;
   const score = $('.qscore', host);
   const upd = () => { score.textContent = `الإجابات ${answered} من ${qs.length} · الصحيح ${right}`; };
   upd();
   host.onclick = e => {
     const again = e.target.closest('[data-again]');
-    if (again) { runQuiz(host, qs, key); host.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); return; }
+    if (again) { runQuiz(host, qs, key, { qOrder, pos }); host.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); return; }
     const b = e.target.closest('.opt'); if (!b || b.disabled) return;
     const card = b.closest('.qcard'); const q = qs[+card.dataset.q];
     answered++; if (answerCard(card, q, b)) right++; upd();
@@ -365,16 +378,18 @@ function initCards() {
 
 // ── الاختبار الشامل
 function reviewView() {
-  return `<section class="wrap lesson"><h1>الاختبار الشامل</h1><p class="soft">أسئلة عشوائية من اختبارات الدروس، سؤال بعد سؤال.${S.reviewBest ? ` أفضل نتيجة سابقة: ${esc(S.reviewBest)}.` : ''}</p>
+  return `<section class="wrap lesson"><h1>الاختبار الشامل</h1><p class="soft">أسئلة عشوائية من اختبارات الدروس${D.checks ? ' و«تحقق من فهمك»' : ''}، سؤال بعد سؤال.${S.reviewBest ? ` أفضل نتيجة سابقة: ${esc(S.reviewBest)}.` : ''}</p>
     <div class="form" style="max-width:520px"><label>الدروس<select class="rv-l"><option value="">كل الدروس المتاحة</option>${allLessons().map(l => `<option value="${l.id}">${l.n} ${esc(l.title)}</option>`).join('')}</select></label>
-    <label>عدد الأسئلة<select class="rv-n"><option value="10">10 أسئلة</option><option value="999">كل الأسئلة</option></select></label></div>
+    <label>عدد الأسئلة<select class="rv-n"><option value="10">10 أسئلة</option><option value="999">كل الأسئلة</option></select></label>
+    ${D.checks ? '<label>مصدر الأسئلة<select class="rv-s"><option value="q">اختبارات الدروس</option><option value="c">تحقق من فهمك</option><option value="qc">الاثنان معًا</option></select></label>' : ''}</div>
     <p style="margin-top:14px"><button class="btn" data-start>بدء الاختبار</button></p><div class="rv"></div></section>`;
 }
 function initReview() {
   const host = $('.rv', app);
   $('[data-start]', app).addEventListener('click', () => {
     const lf = $('.rv-l', app).value, n = +$('.rv-n', app).value;
-    const pool = allLessons().filter(l => !lf || l.id === lf).flatMap(l => quizOf(l.id).map(q => Object.assign({ lesson: l }, q)));
+    const src = $('.rv-s', app) ? $('.rv-s', app).value : 'q';
+    const pool = allLessons().filter(l => !lf || l.id === lf).flatMap(l => [...(src.includes('q') ? quizOf(l.id) : []), ...(src.includes('c') ? checksOf(l.id) : [])].map(q => Object.assign({ lesson: l }, q)));
     const qs = shuffle(pool).slice(0, n);
     let i = 0, right = 0; const wrong = [];
     const show = () => {
