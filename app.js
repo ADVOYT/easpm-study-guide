@@ -906,8 +906,7 @@ W.gears = el => {
 };
 
 // تصنيف: المستويات الأربعة، وسلسلة القياس
-W.sorter = el => {
-  const sets = {
+W.sorter = el => sortWidget(el, {
     lv: { name: 'المستويات الأربعة', cats: ['مشروع', 'برنامج', 'محفظة', 'عمليات'], items: [
       ['بوابة التراخيص الإلكترونية، المرحلة الثانية: نطاق محدد، وتنتهي حين يُقبل', 0, 'جهد مؤقت بنطاق محدد ينتهي بقبوله، ويقدّم مُخرَجًا: مشروع.'],
       ['البوابة والتطبيق والتكامل وتدريب الموظفين، تُدار معًا لخفض زمن الترخيص', 1, 'مكوّنات مترابطة تُدار معًا لمنفعة لا يحققها أي منها بمفرده: برنامج.'],
@@ -924,10 +923,13 @@ W.sorter = el => {
       ['تدريب 200 موظف على النظام الجديد', 0, '«فريق مدرّب» مثال صريح على المخرج.'],
       ['انخفاض معدل الأخطاء في الطلبات بعد التشغيل', 1, 'معدل الخطأ من أمثلة النتيجة: ما يتغير بسبب الاستخدام.']
     ] }
-  };
-  let mode = 'lv'; const ans = { lv: {}, ch: {} };
-  el.innerHTML = `<h3 class="wt">صنّف الأمثلة</h3><p class="soft small">لكل مثال اختيار واحد، ومعه تفسير فوري.</p>
-    <div class="presets"><button class="chip on" data-m="lv">المستويات الأربعة</button><button class="chip" data-m="ch">سلسلة القياس</button></div>
+}, 'صنّف الأمثلة');
+// أداة تصنيف عامة: مجموعات أمثلة، ولكل مثال جواب صحيح وتفسير
+function sortWidget(el, sets, title, sub = 'لكل مثال اختيار واحد، ومعه تفسير فوري.') {
+  const keys = Object.keys(sets);
+  let mode = keys[0]; const ans = Object.fromEntries(keys.map(k => [k, {}]));
+  el.innerHTML = `<h3 class="wt">${title}</h3><p class="soft small">${sub}</p>
+    ${keys.length > 1 ? `<div class="presets">${keys.map((k, i) => `<button class="chip${i ? '' : ' on'}" data-m="${k}">${sets[k].name}</button>`).join('')}</div>` : ''}
     <p class="score small"></p><ol class="sorts"></ol>`;
   const draw = () => {
     const S = sets[mode], A = ans[mode];
@@ -945,7 +947,7 @@ W.sorter = el => {
     ans[mode][+b.dataset.i] = +b.dataset.v; draw();
   });
   draw();
-};
+}
 
 // الخيط الذهبي: كسر أي رابط يوضح أين يتوقف التتبع
 W.thread = el => {
@@ -1094,6 +1096,218 @@ W.benefit = el => {
   el.addEventListener('input', () => { unit = ''; $$('[data-p]', el).forEach(x => x.classList.remove('on')); calc(); });
   el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; $$('[data-p]', el).forEach(x => x.classList.toggle('on', x === b)); set(presets[+b.dataset.p].v); calc(); });
   set(presets[0].v); calc();
+};
+
+// ══════════ أدوات الفصل الخامس ══════════
+// محلّل الصلاحية: شخص بأكثر من دور، والمنع الصريح يغلب
+W.perm = el => {
+  const ST = { allow: 'سماح', deny: 'منع صريح', none: 'لا هذا ولا ذاك' };
+  const presets = [
+    { n: 'مثال الدرس', v: ['allow', 'deny', 'none'] },
+    { n: 'سماح من دور واحد', v: ['allow', 'none', 'none'] },
+    { n: 'لا أحد يمنح', v: ['none', 'none', 'none'] },
+    { n: 'المنع في الدور الثالث', v: ['allow', 'allow', 'deny'] }
+  ];
+  const roles = ['الدور الأساسي', 'دور إضافي', 'دور ثالث'];
+  el.innerHTML = `<h3 class="wt">هل تستطيع اعتماد المستخلص؟</h3><p class="soft small">شخص واحد بثلاثة أدوار، وحالة صلاحية «اعتماد المستخلصات» في كل دور.</p>
+    <div class="presets">${presets.map((p, i) => `<button class="chip${i ? '' : ' on'}" data-p="${i}">${p.n}</button>`).join('')}</div>
+    <div class="form">${roles.map((r, i) => `<label>${r}<select data-r="${i}">${Object.entries(ST).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>`).join('')}</div>
+    <p style="margin-top:12px"><span class="stat st"></span></p><p class="msg small"></p>`;
+  const sel = $$('[data-r]', el);
+  const calc = () => {
+    const v = sel.map(s => s.value), st = $('.st', el), msg = $('.msg', el);
+    if (v.includes('deny')) { st.className = 'stat st red'; st.textContent = 'ممنوع'; msg.innerHTML = `المنع الصريح في «${roles[v.indexOf('deny')]}» يغلب ${v.includes('allow') ? 'السماح في الأدوار الأخرى' : 'كل ما سواه'}، أيًا كان ترتيب إسناد الأدوار.`; }
+    else if (v.includes('allow')) { st.className = 'stat st green'; st.textContent = 'مسموح'; msg.textContent = 'دور واحد على الأقل يسمح، ولا يوجد منع صريح في أي دور.'; }
+    else { st.className = 'stat st'; st.textContent = 'لا يملك الصلاحية'; msg.textContent = 'لا سماح ولا منع: الشخص لا يحمل الصلاحية أصلًا، فلا يستطيع الاعتماد.'; }
+  };
+  el.addEventListener('change', () => { $$('[data-p]', el).forEach(x => x.classList.remove('on')); calc(); });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; $$('[data-p]', el).forEach(x => x.classList.toggle('on', x === b)); presets[+b.dataset.p].v.forEach((x, i) => sel[i].value = x); calc(); });
+  presets[0].v.forEach((x, i) => sel[i].value = x); calc();
+};
+
+// أي سجل؟ وهل يُكتب؟
+W.logsort = el => sortWidget(el, {
+  where: { name: 'في أي سجل يُحفظ؟', cats: ['سجل الجهة', 'سجل المنصة'], items: [
+    ['مدير النظام يسجّل دخوله إلى المنصة', 1, 'دخول مدير النظام وأفعاله على المنصة ذاتها تُحفظ في سجل المنصة، ولا يقرؤه إلا مدير النظام.'],
+    ['مدير النظام ينشئ حساب «فهد» في الجهة التجريبية', 0, 'الفعل يمس سجلات الجهة، فيُحفظ في سجلها أيًا كان فاعله.'],
+    ['مدير النظام يسند دور مدير الجهة إلى فهد', 0, 'من القيود الثلاثة التي يحفظها سجل الجهة لمدير النظام في مثال الدرس.'],
+    ['مدير النظام يصدر رابط التفعيل لحساب فهد', 0, 'القيد الثالث في سجل الجهة: إنشاء الحساب، وإسناد الدور، وإصدار رابط التفعيل.'],
+    ['المجدول يصعّد عملًا تجاوز موعده في مشروع داخل الجهة', 0, 'فعل على سجلات الجهة، ويظهر المجدول في قيده بوصفه المستخدم.'],
+    ['مدير الجهة يسحب صلاحية من دور في المصفوفة', 0, 'فعل داخل مساحة عمل الجهة، فيُحفظ في سجلها.']
+  ] },
+  write: { name: 'هل يُكتب في السجل؟', cats: ['يُكتب', 'لا يُكتب'], items: [
+    ['مستخدم يسجّل دخوله، دون أن يغيّر أي بيانات', 0, 'تسجيل الدخول حدث قابل للتدقيق، لأن «من نظر إلى ماذا ومتى» سؤال يُطرح فعلًا.'],
+    ['مستخدم يولّد تقريرًا', 0, 'توليد التقرير يُدقَّق رغم أنه لا يغيّر بيانات مشروع.'],
+    ['إنتاج خطة بالذكاء الاصطناعي', 0, 'من الأحداث التي تعاملها المنصة كأحداث قابلة للتدقيق.'],
+    ['المجدول يصعّد عملًا متأخرًا دون أن يضغط أحد', 0, 'القيد الآلي أهم من البشرية: هو ما ينساه الجميع ويحتاجه التحقيق.'],
+    ['تغيير فشل حفظه، فتراجعت عنه المنصة', 1, 'القيد لا يُكتب إلا بعد حفظ التغيير نهائيًا، فلا يحتوي السجل قيدًا لشيء محاه التراجع.']
+  ] }
+}, 'سجل التدقيق: صنّف الأمثلة');
+
+// قواعد بطاقة المبادرة: حساب محض
+W.cardrules = el => {
+  const presets = [
+    { n: 'مساعد الذكاء الاصطناعي', v: ['55، 30', '25، 25، 25، 25', [1, 1, 1, 1], 0] },
+    { n: 'بطاقة سليمة', v: ['60، 40', '20، 30، 30، 20', [1, 1, 1, 1], 0] },
+    { n: 'ربع بلا معلم، ومعلم بلا مخرج', v: ['50، 50', '40، 30، 30', [1, 1, 0, 1], 1] }
+  ];
+  el.innerHTML = `<h3 class="wt">فاحص بطاقة المبادرة</h3><p class="soft small">الأوزان بالنسبة المئوية، مفصولة بفاصلة. والقواعد الأربع من دليل بطاقة المبادرة.</p>
+    <div class="presets">${presets.map((p, i) => `<button class="chip${i ? '' : ' on'}" data-p="${i}">${p.n}</button>`).join('')}</div>
+    <div class="form">
+      <label>أوزان ميزانية المخرجات<input data-k="o" inputmode="text" autocomplete="off"></label>
+      <label>أوزان المعالم<input data-k="m" inputmode="text" autocomplete="off"></label>
+      <label>معالم غير مرتبطة بمخرج<input type="number" min="0" data-k="u" inputmode="numeric"></label>
+    </div>
+    <p class="small soft" style="margin:12px 0 4px">الأرباع التي فيها معلم (المبادرة تمتد سنة كاملة):</p>
+    <div class="presets">${[1, 2, 3, 4].map(q => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-q="${q}" style="width:18px;height:18px"> الربع ${q}</label>`).join('')}</div>
+    <ol class="rules" style="padding-inline-start:20px;margin-top:12px"></ol><p class="msg"></p>`;
+  const k = n => $(`[data-k="${n}"]`, el), qs = $$('[data-q]', el);
+  const nums = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.').split(/[,،\s]+/).filter(Boolean).map(Number);
+  const set = v => { k('o').value = v[0]; k('m').value = v[1]; qs.forEach((c, i) => c.checked = !!v[2][i]); k('u').value = v[3]; };
+  const calc = () => {
+    const o = nums(k('o').value), m = nums(k('m').value), u = Math.max(0, +k('u').value || 0);
+    const bad = [...o, ...m].some(x => !isFinite(x) || x < 0);
+    const so = o.reduce((a, b) => a + b, 0), sm = m.reduce((a, b) => a + b, 0), empty = qs.filter(c => !c.checked).map(c => c.dataset.q);
+    const near = x => Math.abs(x - 100) < 1e-9;
+    const R = [
+      [o.length && near(so), 'أوزان ميزانية المخرجات مجموعها 100%', o.length ? `المجموع ${fmtN(so)}%` : 'لا أوزان'],
+      [m.length && near(sm), 'أوزان المعالم مجموعها 100%', m.length ? `المجموع ${fmtN(sm)}%` : 'لا معالم'],
+      [!empty.length, 'معلم في كل ربع', empty.length ? `بلا معلم: الربع ${empty.join(' و')}` : 'الأرباع الأربعة مغطاة'],
+      [u === 0, 'كل معلم مرتبط بمخرج', u ? `${u === 1 ? 'معلم واحد' : u === 2 ? 'معلمان' : u + ' معالم'} بلا مخرج` : 'كلها مرتبطة']
+    ];
+    $('.rules', el).innerHTML = R.map(([ok, t, d]) => `<li style="margin:6px 0"><b class="${ok ? 'ok-t' : ''}" style="${ok ? '' : 'color:var(--red)'}">${ok ? '✓' : '✗'} ${t}</b> <span class="soft small">· ${d}</span></li>`).join('');
+    const fails = R.filter(r => !r[0]).length;
+    $('.msg', el).innerHTML = bad ? '<span class="stat">—</span> الأوزان لازم تكون أرقامًا موجبة.'
+      : !fails ? '<span class="stat green">القواعد الأربع مستوفاة</span>'
+      : `<span class="stat red">${fails === 1 ? 'قاعدة واحدة تخفق' : fails === 2 ? 'قاعدتان تخفقان' : fails + ' قواعد تخفق'}</span>${!R[0][0] && o.length ? ` <span class="small">وفي مواءمة أداء تظهر ملاحظة: «مجموع أوزان المخرجات <bdi dir="ltr">${fmtN(so)}%</bdi> بدل <bdi dir="ltr">100%</bdi>»</span>` : ''}`;
+  };
+  el.addEventListener('input', () => { $$('[data-p]', el).forEach(x => x.classList.remove('on')); calc(); });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; $$('[data-p]', el).forEach(x => x.classList.toggle('on', x === b)); set(presets[+b.dataset.p].v); calc(); });
+  set(presets[0].v); calc();
+};
+
+// هل يمكن إخراجه من النطاق؟ شرطا الدليل وحدهما
+W.scope = el => {
+  const T = {
+    bex: { n: 'مجال إدارة تجربة المستفيد (28 معيارًا)', q: 'هل يقدّم الجهاز خدماته بشكل مباشر إلى أفراد أو مستثمرين؟ (الدليل، ص 14)', outIf: 'no', count: 28, ready: 19 },
+    sm: { n: 'المعيار SM 2.2.6 (مراجعة الرؤية والرسالة والقيم)', q: 'هل مضى على إنشاء الجهاز أكثر من خمس سنوات؟ (الدليل، ص 36)', outIf: 'no', count: 1 },
+    cm: { n: 'مجال إدارة التغيير وثقافة الأداء (36 معيارًا)' },
+    other: { n: 'معيار آخر من إدارة الاستراتيجية' }
+  };
+  el.innerHTML = `<h3 class="wt">هل يمكن إخراجه من النطاق؟</h3><p class="soft small">المنصة تطرح شرطي الدليل في صورة سؤال، والجواب يحتاج سندًا مكتوبًا يُحفظ في سجل التدقيق.</p>
+    <div class="form"><label>ما الذي تريد الجهة إخراجه؟<select data-k="t">${Object.entries(T).map(([k, t]) => `<option value="${k}">${t.n}</option>`).join('')}</select></label></div>
+    <div class="qbox" style="margin-top:12px"></div><p class="res" style="margin-top:12px"></p><p class="eff small"></p>`;
+  let ans = '', basis = '';
+  const draw = () => {
+    const t = T[$('[data-k="t"]', el).value], box = $('.qbox', el);
+    box.innerHTML = t.q ? `<p style="margin:0 0 8px"><b>${t.q}</b></p><div class="presets"><button class="chip${ans === 'yes' ? ' on' : ''}" data-a="yes">نعم</button><button class="chip${ans === 'no' ? ' on' : ''}" data-a="no">لا</button></div>
+      <label class="small soft" style="display:block;margin-top:8px">أساس هذه الإجابة (السند)<textarea data-k="b" rows="2" style="width:100%;margin-top:4px" placeholder="مثال: قرار إنشاء الجهاز، أو قائمة الخدمات المقدَّمة">${esc(basis)}</textarea></label>`
+      : '<p class="small soft" style="margin:0">لا يوجد في الدليل سؤال نطاق لهذا الاختيار.</p>';
+    calc();
+  };
+  const calc = () => {
+    const key = $('[data-k="t"]', el).value, t = T[key], res = $('.res', el), eff = $('.eff', el);
+    eff.textContent = '';
+    if (!t.q) { res.innerHTML = `<span class="stat red">لا يمكن إخراجه</span> لا يُخرج من النطاق إلا شرطا الدليل (ص 14 وص 36)${key === 'cm' ? '. و«لا يمكن فحصه من بيانات المنصة» تصف الفحص لا الجهة، فيبقى المجال ضمن النطاق' : ''}، أيًا كان السند المكتوب.`; return; }
+    if (!ans) { res.innerHTML = '<span class="stat">بانتظار الإجابة</span>'; return; }
+    if (!basis.trim()) { res.innerHTML = '<span class="stat amber">السند مطلوب</span> الجواب يُحفظ مع سنده في سجل التدقيق.'; return; }
+    if (ans !== t.outIf) { res.innerHTML = `<span class="stat green">ضمن النطاق</span> ${key === 'bex' ? 'الجهاز يخدم أفرادًا أو مستثمرين مباشرة، فالمجال ينطبق عليه.' : 'الجهاز ليس مستحدثًا، فالمعيار ينطبق عليه.'}`; return; }
+    res.innerHTML = `<span class="stat">خارج النطاق لهذه الجهة</span> ${t.count === 1 ? 'المعيار يغادر' : `المعايير الـ${t.count} تغادر`} مقام EASPM، بلا نسبة ولا شريط ولا صفر، ويُحفظ الجواب والسند في سجل التدقيق.`;
+    if (key === 'bex') {
+      const r0 = 125, n0 = 184, r1 = r0 - t.ready, n1 = n0 - t.count;
+      eff.innerHTML = `توضيح بأرقام مثال الدرس (جاهز 125 من 184): لو حُسبت معايير المجال أصفارًا لصارت الجاهزية <bdi dir="ltr">${r1} ÷ ${n0} ≈ ${Math.round(r1 / n0 * 100)}%</bdi>. وبإخراجها من المقام تبقى <bdi dir="ltr">${r1} ÷ ${n1} ≈ ${Math.round(r1 / n1 * 100)}%</bdi>، فلا تظهر الجهة منخفضة لأنها قيست على شيء لا تفعله.`;
+    }
+  };
+  el.addEventListener('change', e => { if (e.target.dataset.k === 't') { ans = ''; basis = ''; draw(); } });
+  el.addEventListener('input', e => { if (e.target.dataset.k === 'b') { basis = e.target.value; calc(); } });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; ans = b.dataset.a; $$('[data-a]', el).forEach(x => x.classList.toggle('on', x === b)); calc(); });
+  draw();
+};
+
+// مقبولية الدليل وعمره: غير مقبول، أو معرّض للانتهاء، أو جاهز
+W.evidence = el => {
+  const WIN = { sp: ['الخطة الاستراتيجية', 36], ep: ['الخطة التنفيذية', 12], rp: ['التقرير', 12], po: ['السياسة', 36] };
+  const CH = [['dated', 'مؤرخة وعلى ترويسة الجهة', 'بلا تاريخ أو بلا ترويسة الجهة'], ['title', 'عنوانها يطابق المعلم الذي تثبته', 'العنوان لا يطابق المعلم'], ['init', 'أحرف أولى على كل صفحة', 'صفحات بلا أحرف أولى'], ['owner', 'موقعة من المالك المسمى في البطاقة', 'غير موقعة من المالك المسمى (الإدارة أو من ينوب عنه لا يكفي)'], ['output', 'المرفق هو المخرج نفسه، لا شهادة إنجاز داخلية', 'شهادة إنجاز داخلية بدل المخرج نفسه']];
+  const all = Object.fromEntries(CH.map(c => [c[0], 1]));
+  const presets = [
+    { n: 'SM 4.3.1 من الدرس', v: { t: 'sp', d: '2023-06-11', today: '2026-07-01', pages: 18, toc: 0, none: 0, ...all } },
+    { n: 'تقرير ينتهي قبل الإغلاق', v: { t: 'rp', d: '2025-11-20', today: '2026-07-01', pages: 12, toc: 0, none: 0, ...all } },
+    { n: 'سياسة سليمة', v: { t: 'po', d: '2025-01-10', today: '2026-07-01', pages: 30, toc: 1, none: 0, ...all } },
+    { n: 'موقعة من الإدارة', v: { t: 'ep', d: '2026-02-01', today: '2026-07-01', pages: 8, toc: 0, none: 0, ...all, owner: 0 } },
+    { n: 'لا توجد وثيقة', v: { t: 'sp', d: '2026-01-01', today: '2026-07-01', pages: 1, toc: 0, none: 1, ...all } }
+  ];
+  el.innerHTML = `<h3 class="wt">فاحص الدليل</h3><p class="soft small">شروط المقبولية من دليل بطاقة المبادرة، والنوافذ من معايير الحكومة الرقمية 5.0. وإغلاق الدورة في المثال 2026-12-31.</p>
+    <div class="presets">${presets.map((p, i) => `<button class="chip${i ? '' : ' on'}" data-p="${i}">${p.n}</button>`).join('')}</div>
+    <div class="form">
+      <label>نوع الوثيقة<select data-k="t">${Object.entries(WIN).map(([k, w]) => `<option value="${k}">${w[0]} (${w[1]} شهرًا)</option>`).join('')}</select></label>
+      <label>تاريخ الوثيقة<input type="date" data-k="d"></label>
+      <label>تاريخ اليوم<input type="date" data-k="today"></label>
+      <label>إغلاق الدورة<input type="date" data-k="close" value="2026-12-31"></label>
+      <label>عدد الصفحات<input type="number" min="1" data-k="pages" inputmode="numeric"></label>
+    </div>
+    <div class="checks" style="display:flex;flex-direction:column;gap:6px;margin-top:12px">
+      <label class="small"><input type="checkbox" data-c="none"> لا توجد وثيقة للمعيار أصلًا</label>
+      ${CH.map(c => `<label class="small"><input type="checkbox" data-c="${c[0]}"> ${c[1]}</label>`).join('')}
+      <label class="small"><input type="checkbox" data-c="toc"> فيها فهرس محتويات</label>
+    </div>
+    <p style="margin-top:14px"><span class="stat st"></span></p><p class="line small"></p><ul class="why small" style="margin:6px 0 0"></ul>`;
+  const k = n => $(`[data-k="${n}"]`, el), c = n => $(`[data-c="${n}"]`, el);
+  const P = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? [+m[1], +m[2], +m[3]] : null; };
+  const addMonths = ([y, mo, d], n) => { const t = (y * 12 + (mo - 1)) + n; return [Math.floor(t / 12), t % 12 + 1, d]; };
+  const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const show = a => `${a[0]}-${String(a[1]).padStart(2, '0')}-${String(a[2]).padStart(2, '0')}`;
+  const set = v => { k('t').value = v.t; k('d').value = v.d; k('today').value = v.today; k('pages').value = v.pages; ['none', 'toc', ...CH.map(x => x[0])].forEach(n => c(n).checked = !!v[n]); };
+  const calc = () => {
+    const st = $('.st', el), line = $('.line', el), why = $('.why', el), none = c('none').checked;
+    $$('.checks input:not([data-c="none"])', el).forEach(i => i.disabled = none);
+    why.innerHTML = '';
+    if (none) { st.className = 'stat st'; st.textContent = 'بلا أدلة'; line.textContent = 'ما أنتج أحد شيئًا بعد، وقد يستغرق إنتاج الدليل ربع سنة.'; return; }
+    const d = P(k('d').value), today = P(k('today').value), close = P(k('close').value), w = WIN[k('t').value];
+    if (!d || !today || !close) { st.className = 'stat st'; st.textContent = '—'; line.textContent = 'التواريخ الثلاثة مطلوبة.'; return; }
+    const exp = addMonths(d, w[1]);
+    const fails = CH.filter(x => !c(x[0]).checked).map(x => x[2]);
+    if ((+k('pages').value || 0) > 20 && !c('toc').checked) fails.push('أكثر من 20 صفحة بلا فهرس محتويات');
+    const expired = cmp(today, exp) >= 0;
+    line.innerHTML = `تاريخ الوثيقة <bdi dir="ltr" class="nw">${show(d)}</bdi>، ونافذتها ${w[1]} شهرًا، فتنتهي في <b><bdi dir="ltr" class="nw">${show(exp)}</bdi></b>`;
+    if (expired) fails.push(`خارج نافذة الصلاحية: انتهت في <bdi dir="ltr" class="nw">${show(exp)}</bdi>، فتُدرج تحت «منتهية الصلاحية»`);
+    if (fails.length) { st.className = 'stat st red'; st.textContent = 'غير مقبول'; why.innerHTML = fails.map(f => `<li>${f}</li>`).join('') + '<li class="soft">للمعيار وثيقة، لكن ليس له وثيقة تُحتسب، فيُحصى تحت «غير مقبول» لا «بلا أدلة».</li>'; return; }
+    if (cmp(exp, close) <= 0) { st.className = 'stat st amber'; st.textContent = 'معرّض للانتهاء'; why.innerHTML = `<li>سارية اليوم، لكنها تنتهي قبل إغلاق الدورة (<bdi dir="ltr" class="nw">${show(close)}</bdi>). لوحة الحالة الراهنة وحدها كانت ستُظهرها جاهزة.</li>`; return; }
+    st.className = 'stat st green'; st.textContent = 'جاهز'; why.innerHTML = '<li>مقبولة، ولم ينتهِ تاريخها، ولن ينتهي قبل إغلاق الدورة.</li>';
+  };
+  el.addEventListener('input', () => { $$('[data-p]', el).forEach(x => x.classList.remove('on')); calc(); });
+  el.addEventListener('change', () => { $$('[data-p]', el).forEach(x => x.classList.remove('on')); calc(); });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; $$('[data-p]', el).forEach(x => x.classList.toggle('on', x === b)); set(presets[+b.dataset.p].v); calc(); });
+  set(presets[0].v); calc();
+};
+
+// مستويات النضج لدى أداء، ولماذا لا تُدمج المقاييس
+W.maturity = el => {
+  const B = [[1, 1.5, 'مبتدئ'], [1.5, 2.5, 'الأولية'], [2.5, 3.5, 'الانتقالية'], [3.5, 4.5, 'المتقدمة'], [4.5, 5, 'القيادية']];
+  const pos = x => `${(x - 1) / 4 * 100}%`;
+  el.innerHTML = `<h3 class="wt">مستويات النضج لدى أداء</h3><p class="soft small">النطاقات من الدليل (ص 15)، وتصف الجهة كلها. والدليل لا ينشر معادلة من نتائج المعايير إلى مستوى.</p>
+    <label class="small soft" style="display:flex;align-items:center;gap:10px">قراءة الجهة لنفسها<input type="range" min="1" max="5" step="0.01" class="mv" style="flex:1" aria-label="قراءة النضج"><b class="mvv" dir="ltr" style="min-width:56px"></b></label>
+    <div class="bands">${B.map(b => `<span style="inset-inline-start:${pos(b[0])};width:calc(${pos(b[1])} - ${pos(b[0])})" data-b="${b[2]}">${b[2]}</span>`).join('')}<i class="tgt" style="inset-inline-start:${pos(3)}" title="مستهدف EASPM"></i><i class="mk"></i></div>
+    <div class="ticks" style="direction:ltr">${[1, 1.5, 2.5, 3.5, 4.5, 5].map(x => `<span style="left:${(5 - x) / 4 * 100}%">${x}</span>`).join('')}</div>
+    <p class="lv" style="margin-top:28px"></p>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <h3 class="wt" style="font-size:17px">رقم واحد للنضج؟</h3>
+    <div class="form"><label>أداء (من 1 إلى 5)<input type="number" step="0.1" min="1" max="5" data-k="a" value="3.2"></label><label>نموذج آخر (من −1 إلى 5)<input type="number" step="0.1" min="-1" max="5" data-k="e" value="2"></label></div>
+    <div class="mix small" style="margin-top:10px"></div>`;
+  const calc = () => {
+    const v = +$('.mv', el).value; $('.mvv', el).textContent = v.toFixed(2);
+    const b = B.find((x, i) => v >= x[0] && (v < x[1] || i === B.length - 1));
+    $('.mk', el).style.insetInlineStart = pos(v);
+    $$('[data-b]', el).forEach(s => s.classList.toggle('on', s.dataset.b === b[2]));
+    $('.lv', el).innerHTML = `<span class="stat">${b[2]}</span> <span class="small">${v === 3.18 ? 'مثال الدرس: 3.18 من 5. ' : ''}الخط المتقطع عند 3 مستهدف عمل من EASPM لسجل الفجوات، لا درجة نجاح.</span>`;
+    const a = +$('[data-k="a"]', el).value, e = +$('[data-k="e"]', el).value;
+    const p1 = a / 5 * 100, p2 = (a - 1) / 4 * 100, q = (e + 1) / 6 * 100;
+    $('.mix', el).innerHTML = `<p style="margin:0"><s>المتوسط: <bdi dir="ltr">${fmtN((a + e) / 2)}</bdi></s> ← رقم لا يصف شيئًا، لأن المقياسين مختلفان.</p>
+      <p style="margin:6px 0 0">وحتى التحويل إلى نسبة مئوية اختراع: قراءة أداء نفسها تصير <bdi dir="ltr">${Math.round(p1)}%</bdi> لو قسمناها على 5، و<bdi dir="ltr">${Math.round(p2)}%</bdi> لو حسبناها من بداية المقياس، ولا جهة تنشر أيًّا من الطريقتين. والنموذج الآخر <bdi dir="ltr">${Math.round(q)}%</bdi> بطريقة ثالثة.</p>
+      <p style="margin:6px 0 0"><span class="stat green">الصحيح</span> كل نتيجة بمقياسها: <bdi dir="ltr">${fmtN(a)} / 5</bdi>، و<bdi dir="ltr">${fmtN(e)}</bdi> على مقياس من <bdi dir="ltr">−1</bdi> إلى <bdi dir="ltr">5</bdi>، ومعها أساس الاحتساب.</p>`;
+  };
+  $('.mv', el).value = 3.18;
+  el.addEventListener('input', calc);
+  calc();
 };
 
 route();
