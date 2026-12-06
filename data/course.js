@@ -6,7 +6,7 @@ window.EASPM = {
     { n: 3, title: "التنفيذ", status: "open" },
     { n: 4, title: "الموارد والقدرة والجوانب التجارية", status: "open" },
     { n: 5, title: "الحوكمة والامتثال والضمان", status: "open" },
-    { n: 6, title: "الفصل السادس", status: "soon" }
+    { n: 6, title: "الإدارة والتشغيل", status: "open" }
   ],
   chapters: {},
   quizzes: {} // تُملأ من ملفات data/chN-quiz.js في النسخة الخاصة فقط

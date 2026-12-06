@@ -300,6 +300,32 @@ h1:focus{outline:none}
 .nw{white-space:nowrap}
 .wf td[dir=ltr]{font-size:13px;word-break:break-word}
 .checks input{width:20px;height:20px;flex:none}
+/* ── أدوات الفصل السادس */
+input[type=time]{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--concrete);background:var(--bg);color:var(--ink);width:100%}
+input:disabled{opacity:.5}
+.chip:disabled{opacity:.45;cursor:default}
+.chk{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.chk li{font-size:14px;padding:4px 10px;border-radius:10px;background:var(--redbg)}
+.chk li::before{content:"✗";font-weight:700;color:var(--red);margin-inline-end:6px}
+.chk li.ok{background:var(--greenbg)}.chk li.ok::before{content:"✓";color:var(--green)}
+.ngrid table{width:100%}
+.ngrid td:not(:first-child),.ngrid th:not(:first-child){text-align:center;width:22%}
+.tg{min-width:44px;min-height:40px;border:1px solid var(--concrete);border-radius:8px;background:var(--bg);font-weight:700;cursor:pointer}
+.tg.on{background:var(--greenbg);border-color:var(--green)}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.inrep{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--plane)}
+.tagx{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--amberbg)}
+.chain{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px}
+.chain li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;border:1px solid var(--line);border-inline-start-width:4px;border-radius:10px;padding:8px 12px}
+.chain li.ok{border-color:var(--green);background:var(--greenbg)}
+.chain li.br{border-color:var(--red);background:var(--redbg)}
+.log{margin:0;padding-inline-start:20px}.log li{margin:4px 0}
+.hl{list-style:none;padding:0;margin:10px 0 0}
+.hl li{display:grid;grid-template-columns:104px minmax(0,1fr);column-gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.hl li .stat{grid-row:span 2;justify-self:start}
+.hl li .small{grid-column:2}
+.stat.sm{font-size:13px;padding:3px 10px;gap:6px}.stat.sm::before{width:9px;height:9px}
+@media(max-width:600px){.kpis.k3{grid-template-columns:1fr}.hl li{grid-template-columns:92px minmax(0,1fr)}}
 @media(max-width:820px){.grid4:has(> :nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}.grid4 > :nth-child(5):last-child{grid-column:1/-1}.srcmeta{grid-template-columns:1fr}}
 @media(max-width:820px){
  .track{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:10px}
@@ -344,6 +370,7 @@ h1:focus{outline:none}
 <script src="data/ch3.js"></script>
 <script src="data/ch4.js"></script>
 <script src="data/ch5.js"></script>
+<script src="data/ch6.js"></script>
 <script src="data/sources.js"></script>
 <script src="app.js"></script>
 </body>

@@ -1310,5 +1310,325 @@ W.maturity = el => {
   calc();
 };
 
+// ══════════ أدوات الفصل السادس
+const mins = n => plural(n, 'دقيقة واحدة', 'دقيقتان', 'دقائق', 'دقيقة');
+const hours = n => plural(n, 'ساعة واحدة', 'ساعتان', 'ساعات', 'ساعة');
+
+// قواعد الدخول كما تأتي: كلمة المرور والقفل والجلسة
+W.loginpol = el => {
+  el.innerHTML = `<h3 class="wt">هل تُقبل كلمة المرور؟ ومتى تنتهي الجلسة؟</h3><p class="soft small">القيم كما تأتي بها المنصة، ويستطيع مسؤول المنصة تغييرها للنسخة كلها.</p>
+    <div class="form">
+      <label style="grid-column:1/-1">كلمة مرور للتجربة<input type="text" data-k="pw" value="Etharien2026" autocomplete="off" spellcheck="false" dir="ltr"></label>
+      <label>محاولات فاشلة متتالية<input type="number" min="0" max="20" value="3" data-k="fail" inputmode="numeric"></label>
+      <label>دقائق دون نشاط<input type="number" min="0" max="600" value="10" data-k="idle" inputmode="numeric"></label>
+      <label>ساعات منذ بدء الجلسة<input type="number" min="0" max="48" value="4" data-k="hrs" inputmode="numeric"></label>
+    </div>
+    <div class="checks" style="margin-top:10px"><label class="small"><input type="checkbox" data-k="two"> دخول بالحساب نفسه من مكان آخر</label></div>
+    <ul class="chk"></ul><div class="out small"></div>`;
+  const g = k => $(`[data-k="${k}"]`, el);
+  const calc = () => {
+    const pw = g('pw').value;
+    const rules = [
+      [[...pw].length >= 10, `10 أحرف على الأقل (الحالي: ${[...pw].length})`],
+      [/[A-Z]/.test(pw), 'حرف كبير'],
+      [/[a-z]/.test(pw), 'حرف صغير'],
+      [/[0-9]/.test(pw), 'رقم'],
+      [/[^\p{L}\p{N}\s]/u.test(pw), 'رمز، مثل ! أو @ أو #']
+    ];
+    const okPw = rules.every(r => r[0]);
+    const n = k => Math.max(0, Math.floor(+g(k).value || 0));
+    const fail = n('fail'), idle = n('idle'), hrs = n('hrs'), two = g('two').checked;
+    const lock = fail >= 5;
+    const end = two || idle >= 30 || hrs >= 12;
+    const why = two ? 'الدخول من مكان مختلف ينهي الجلسة الأولى، فلا جلستان في وقت واحد.'
+      : idle >= 30 ? '30 دقيقة دون نشاط تنهي الجلسة بخروج تلقائي.'
+      : hrs >= 12 ? 'لا تدوم أي جلسة أكثر من 12 ساعة، حتى مع النشاط.'
+      : `باقي ${mins(30 - idle)} خمول قبل الخروج التلقائي، و${hours(12 - hrs)} قبل الحد الأقصى.`;
+    $('.chk', el).innerHTML = rules.map(r => `<li class="${r[0] ? 'ok' : ''}">${r[1]}</li>`).join('');
+    $('.out', el).innerHTML = `<p style="margin:8px 0"><span class="stat ${okPw ? 'green' : 'red'}">${okPw ? 'كلمة المرور مقبولة' : 'كلمة المرور مرفوضة'}</span></p>
+      <p style="margin:8px 0"><span class="stat ${lock ? 'red' : 'green'}">${lock ? 'الحساب مقفل 15 دقيقة' : 'الحساب غير مقفل'}</span> ${lock ? 'مدة تكفي لإيقاف التخمين، وقصيرة بما يكفي ليعود صاحب الخطأ في الصباح نفسه.' : `باقي ${plural(5 - fail, 'محاولة واحدة', 'محاولتان', 'محاولات', 'محاولة')} قبل القفل.`}</p>
+      <p style="margin:8px 0"><span class="stat ${end ? 'amber' : 'green'}">${end ? 'الجلسة انتهت' : 'الجلسة قائمة'}</span> ${why}</p>
+      <p class="soft" style="margin:8px 0 0">وكلمة المرور تنتهي بعد 90 يومًا، ولا تتكرر آخر خمس، والحساب الجديد يستبدلها عند أول دخول.</p>`;
+  };
+  el.addEventListener('input', calc); el.addEventListener('change', calc); calc();
+};
+
+// من يملك الإعداد؟ مدير الجهة أو مسؤول المنصة
+W.owner = el => sortWidget(el, {
+  own: { name: 'من يملك الإعداد؟', cats: ['مدير الجهة', 'مسؤول المنصة'], items: [
+    ['رفع الحد الأدنى لطول كلمة المرور من 10 إلى 15 حرفًا', 1, 'سياسة الدخول للنسخة كلها، ولا تُغيَّر إلا من حساب لا ينتمي إلى أي جهة، فتسري على حسابات كل الجهات.'],
+    ['تعطيل حساب موظف غادر المنظمة', 0, 'مدير الجهة يرى حسابات جهته ويديرها من صفحة مراجعة الصلاحيات، وفيها زر «تعطيل».'],
+    ['تشغيل الرسائل النصية لقاعدة «انتقال مستخلص مالي»', 1, 'الرسائل النصية تُرسل عبر بوابة المنصة وعلى حسابها، فلا يملك تشغيلها لأي قاعدة إلا مسؤول المنصة.'],
+    ['إيقاف الرسائل النصية لقاعدة سبق تشغيلها', 0, 'تشغيلها لمسؤول المنصة وحده، لكن الجهة تستطيع إيقافها دائمًا.'],
+    ['فرض التحقق بخطوتين على الحسابات المحلية', 1, 'التحقق بخطوتين اختياري افتراضيًا، ويستطيع مسؤول المنصة فرضه على الحسابات المحلية.'],
+    ['إضافة حقل «مستوى الجاهزية» إلى نموذج بوابة التخطيط', 0, 'منشئ النماذج من شاشات مدير الجهة في هذا الدرس، ويبني نماذج مساحة العمل دون شيفرة.'],
+    ['الحذف النهائي', 1, 'من قائمة ما يمس النسخة كلها، فهو لمسؤول المنصة لا لمسؤول الجهة.'],
+    ['اختبار الدخول الموحد والدليل', 1, 'إعدادات الهوية إعداد واحد للنسخة، واختبارها من اختصاص مسؤول المنصة.']
+  ] }
+}, 'من يملك هذا الإعداد؟');
+
+// صف من منشئ النماذج: هل الحقل مكتمل باللغتين؟
+W.formcheck = el => {
+  const TY = { text: 'نص', long: 'نص طويل', number: 'رقم', date: 'تاريخ', list: 'قائمة' };
+  const presets = [
+    { n: 'حقل مكتمل', v: ['readiness_level', 'مستوى الجاهزية', 'Readiness level', 'list', 'منخفض|Low, متوسط|Medium, مرتفع|High'] },
+    { n: 'تسمية ناقصة', v: ['approved_budget', 'الميزانية المعتمدة (مليون ريال)', '', 'number', ''] },
+    { n: 'خيار بلغة واحدة', v: ['risk_reviewed', 'تمت مراجعة سجل المخاطر', 'Risk register reviewed', 'list', 'نعم|Yes, لا'] },
+    { n: 'بلا مفتاح', v: ['', 'تاريخ اعتماد الخطة المرجعية', 'Baseline approval date', 'date', ''] }
+  ];
+  el.innerHTML = `<h3 class="wt">هل الحقل مكتمل باللغتين؟</h3><p class="soft small">صف واحد من منشئ النماذج: مفتاح، وتسميتان، ونوع، وللقوائم خيارات بصيغة <bdi dir="ltr">عربي|EN</bdi> مفصولة بفواصل.</p>
+    <div class="presets">${presets.map((p, i) => `<button class="chip${i ? '' : ' on'}" data-p="${i}">${p.n}</button>`).join('')}</div>
+    <div class="form">
+      <label>المفتاح (للآلة)<input type="text" data-k="key" dir="ltr" autocomplete="off" spellcheck="false"></label>
+      <label>النوع<select data-k="type">${Object.entries(TY).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+      <label>التسمية العربية<input type="text" data-k="ar"></label>
+      <label>التسمية الإنجليزية<input type="text" data-k="en" dir="ltr"></label>
+      <label class="ol" style="grid-column:1/-1">الخيارات<input type="text" data-k="opts"></label>
+    </div>
+    <ul class="chk"></ul><div class="out small"></div>`;
+  const g = k => $(`[data-k="${k}"]`, el);
+  const AR = /[؀-ۿ]/, EN = /[A-Za-z]/;
+  const calc = () => {
+    const v = k => g(k).value.trim();
+    const key = v('key'), ar = v('ar'), en = v('en'), ty = g('type').value;
+    $('.ol', el).hidden = ty !== 'list';
+    const chk = [
+      [!!key, key ? `المفتاح: <bdi dir="ltr">${esc(key)}</bdi>` : 'المفتاح فارغ، والآلة تحتاج معرّفًا ثابتًا لا يتغير مع الصياغة'],
+      [AR.test(ar), ar ? (AR.test(ar) ? 'التسمية العربية موجودة' : 'التسمية العربية بلا حروف عربية') : 'التسمية العربية فارغة'],
+      [EN.test(en), en ? (EN.test(en) ? 'التسمية الإنجليزية موجودة' : 'التسمية الإنجليزية بلا حروف إنجليزية') : 'التسمية الإنجليزية فارغة']
+    ];
+    if (ty === 'list') {
+      const items = v('opts').split(/[,،]/).map(s => s.trim()).filter(Boolean);
+      const bad = items.filter(s => { const p = s.split('|').map(x => x.trim()); return p.length !== 2 || !AR.test(p[0]) || !EN.test(p[1]); });
+      chk.push([items.length > 0 && !bad.length, !items.length ? 'القائمة بلا خيارات' : bad.length ? `خيار بلغة واحدة أو بصيغة خاطئة: ${bad.map(b => `«${esc(b)}»`).join('، ')}` : `${plural(items.length, 'خيار واحد', 'خياران', 'خيارات', 'خيارًا')}، وكل خيار باللغتين`]);
+    }
+    const ok = chk.every(c => c[0]);
+    $('.chk', el).innerHTML = chk.map(c => `<li class="${c[0] ? 'ok' : ''}">${c[1]}</li>`).join('');
+    $('.out', el).innerHTML = ok
+      ? `<p style="margin:8px 0 0"><span class="stat green">مكتمل باللغتين</span> ولو أُعيدت صياغة التسمية لاحقًا، تبقى التعبئات السابقة مرتبطة بالمفتاح <bdi dir="ltr">${esc(key)}</bdi>، فلا تفقد معناها.</p>`
+      : `<p style="margin:8px 0 0"><span class="stat red">غير مكتمل</span> النموذج مكتمل باللغتين أو غير مكتمل إطلاقًا، والنقص يظهر الآن وقت البناء، لا بعد أن يُستخدم النموذج.</p>`;
+  };
+  const load = i => { const p = presets[i].v; ['key', 'ar', 'en', 'type', 'opts'].forEach((k, j) => g(k).value = p[[0, 1, 2, 3, 4][j]]); calc(); };
+  el.addEventListener('input', calc); el.addEventListener('change', calc);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; $$('[data-p]', el).forEach(x => x.classList.toggle('on', x === b)); load(+b.dataset.p); });
+  el.addEventListener('input', () => $$('[data-p]', el).forEach(x => x.classList.remove('on')));
+  load(0);
+};
+
+// شبكة الإشعارات: لكل حدث ولكل قناة، والرسائل النصية لمسؤول المنصة
+W.notify = el => {
+  const EV = [['انتقال مستخلص مالي', 1, 1], ['تقديم نموذج بوابة', 1, 0], ['مزامنة منصة اعتماد', 1, 1], ['تعديل مخطط سير عمل', 1, 0]];
+  const CH = ['داخل المنصة', 'بريد', 'رسائل نصية'];
+  const st = EV.map(e => [e[1], e[2], 0]);
+  let who = 'auth', last = '';
+  el.innerHTML = `<h3 class="wt">شبكة الإشعارات</h3><p class="soft small">القيم الافتراضية من مثال الدرس: كل الأحداث داخل المنصة، وبعضها في البريد، والرسائل النصية مطفأة لكل القواعد.</p>
+    <p class="small" style="margin:0 0 6px"><b>من يغيّر الإعداد؟</b></p>
+    <div class="presets"><button class="chip on" data-w="auth">مدير الجهة</button><button class="chip" data-w="plat">مسؤول المنصة</button></div>
+    <div class="ngrid"></div><div class="out small"></div>`;
+  const draw = () => {
+    $('.ngrid', el).innerHTML = `<table><thead><tr><th>الحدث</th>${CH.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${EV.map((e, r) => `<tr><td>${e[0]}</td>${CH.map((c, k) => `<td><button class="tg${st[r][k] ? ' on' : ''}" data-r="${r}" data-c="${k}" aria-pressed="${!!st[r][k]}" aria-label="${e[0]}: ${c}">${st[r][k] ? '✓' : '—'}</button></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const mail = st.filter(x => x[1]).length, sms = st.filter(x => x[2]).length, app = st.filter(x => x[0]).length;
+    const notes = [];
+    if (last) notes.push(last);
+    if (app < EV.length) notes.push('حدث بلا إشعار داخل المنصة: الأصل أن تعمل كل الأحداث هنا، لأن الإشعار داخل المنصة ينتظر ولا يكلف شيئًا إن لم يُقرأ.');
+    if (mail === EV.length) notes.push('كل الأحداث في البريد: هذا نمط الإخفاق المعتاد، الكثير لا القليل، فيعتاد الناس تجاهل الإشعارات ثم يُتجاهل المهم منها كغيره.');
+    notes.push(`القنوات التي تقاطع الآن: ${mail} في البريد، و${sms} في الرسائل النصية. وكل إشعار مفعّل يصل إلى حسابات الجهة وحدها، أما مدير النظام فلا ينتمي إلى أي جهة، فلا يصله شيء منها.`);
+    $('.out', el).innerHTML = notes.map(n => `<p style="margin:8px 0">${n}</p>`).join('');
+  };
+  el.addEventListener('click', e => {
+    const w = e.target.closest('[data-w]');
+    if (w) { who = w.dataset.w; $$('[data-w]', el).forEach(x => x.classList.toggle('on', x === w)); last = ''; draw(); return; }
+    const b = e.target.closest('.tg'); if (!b) return;
+    const r = +b.dataset.r, c = +b.dataset.c, on = st[r][c];
+    if (c === 2 && !on && who === 'auth') { last = `<span class="stat red">مرفوض</span> تشغيل الرسائل النصية لأي قاعدة لمسؤول المنصة وحده، لأنها تُرسل عبر بوابة المنصة وعلى حسابها.`; draw(); return; }
+    st[r][c] = on ? 0 : 1;
+    last = c !== 2 ? '' : on ? `أُوقفت الرسائل النصية لقاعدة «${EV[r][0]}»${who === 'auth' ? '، والجهة تستطيع إيقافها دائمًا' : ''}.` : `<span class="stat amber">مفعّلة</span> شغّل مسؤول المنصة الرسائل النصية لقاعدة «${EV[r][0]}». وهي تقاطع شخصًا قد يكون يقود سيارته أو نائمًا أو في إجازة.`;
+    draw();
+  });
+  draw();
+};
+
+// مكتب الخدمة: من يرى الطلب؟ ولمن يجوز إسناده؟
+W.deskview = el => {
+  const V = {
+    req: ['صاحبة الطلب: سارة (مدير مشروع)', 1, 'صاحب الطلب يرى طلبه دائمًا، ولو لم يكن في الفريق.'],
+    pm: ['مدير المحافظ (يحمل صلاحية الإدارة)', 1, 'من يملك صلاحية الإدارة يرى كل شيء.'],
+    aa: ['مدير الجهة (يحمل صلاحية الإدارة)', 1, 'من يملك صلاحية الإدارة يرى كل شيء.'],
+    tm: ['موظف أُضيف إلى فريق «مكتب الدعم»', 1, 'عضو الفريق يرى طابور فريقه، وفيه هذا الطلب.'],
+    ot: ['موظف آخر في الجهة، ليس في الفريق', 0, 'لا يرى الطلب إلا بعد انضمامه إلى فريق الطلب.']
+  };
+  const A = {
+    tm: 'حساب نشط في الجهة، وعضو في فريق الطلب',
+    nt: 'حساب نشط في الجهة، ليس في فريق الطلب',
+    sus: 'حساب موقوف في الجهة',
+    oth: 'حساب في جهة أخرى',
+    txt: 'اسم مكتوب باليد'
+  };
+  el.innerHTML = `<h3 class="wt">من يرى طلب سارة؟ ولمن يجوز إسناده؟</h3><p class="soft small">مثال الدرس: كل طلب يذهب إلى فريق «مكتب الدعم»، وسارة تقدّم طلبًا ودورها بلا صلاحية الإدارة.</p>
+    <div class="form"><label style="grid-column:1/-1">من ينظر إلى اللوحة؟<select data-k="v">${Object.entries(V).map(([k, x]) => `<option value="${k}">${x[0]}</option>`).join('')}</select></label></div>
+    <p class="vres" style="margin:10px 0 16px"></p>
+    <div class="form">
+      <label>من يتولى الإسناد؟<select data-k="adm"><option value="0">لا يملك صلاحية الإدارة</option><option value="1">يملك صلاحية الإدارة</option></select></label>
+      <label>إلى من؟<select data-k="as">${Object.entries(A).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+    </div>
+    <p class="ares" style="margin:10px 0 0"></p>`;
+  const calc = () => {
+    const v = V[$('[data-k="v"]', el).value];
+    $('.vres', el).innerHTML = `<span class="stat ${v[1] ? 'green' : 'red'}">${v[1] ? 'يرى الطلب' : 'لا يرى الطلب'}</span> ${v[2]}`;
+    const adm = $('[data-k="adm"]', el).value === '1', as = $('[data-k="as"]', el).value;
+    const [ok, why] = as === 'txt' ? [0, 'لا نص حر أبدًا: المسند إليه مرجع لمستخدم حقيقي.']
+      : as === 'sus' || as === 'oth' ? [0, 'المسند إليه يجب أن يكون حسابًا نشطًا في الجهة نفسها، وهذا تعامله المنصة تمامًا كاسم لا وجود له.']
+      : as === 'nt' ? (adm ? [1, 'من يملك صلاحية الإدارة يستطيع الإسناد إلى حساب نشط في الجهة ولو لم يكن في الفريق.'] : [0, 'ما لم يملك من يتولى الإسناد صلاحية الإدارة، يجب أن يكون المسند إليه عضوًا في فريق الطلب.'])
+      : [1, 'حساب حقيقي نشط في الجهة وعضو في الفريق، فالإسناد جائز.'];
+    $('.ares', el).innerHTML = `<span class="stat ${ok ? 'green' : 'red'}">${ok ? 'الإسناد جائز' : 'الإسناد مرفوض'}</span> ${why}`;
+  };
+  el.addEventListener('change', calc); calc();
+};
+
+// ساعة الحل: الإيقاف يُضاف إلى الموعد
+W.slaclock = el => {
+  const P = { c: ['حرجة', 60, 480], h: ['عالية', 240, 1440], m: ['متوسطة', 480, 4320], l: ['منخفضة', 1440, 10080] };
+  el.innerHTML = `<h3 class="wt">متى موعد الحل؟</h3><p class="soft small">القيم الأولى بالدقائق. ومثال الدرس جاهز: أولوية عالية، والتقديم الساعة 08:00، والانتظار من 10:00 إلى 14:00.</p>
+    <div class="form">
+      <label>الأولوية<select data-k="p">${Object.entries(P).map(([k, x]) => `<option value="${k}"${k === 'h' ? ' selected' : ''}>${x[0]} (استجابة ${x[1]} د، حل ${x[2]} د)</option>`).join('')}</select></label>
+      <label>وقت تقديم الطلب (اليوم)<input type="time" data-k="s" value="08:00"></label>
+      <label>بداية «بانتظار صاحب الطلب»<input type="time" data-k="a" value="10:00"></label>
+      <label>نهايتها (وصول الجواب)<input type="time" data-k="b" value="14:00"></label>
+    </div>
+    <div class="checks" style="margin-top:10px"><label class="small"><input type="checkbox" data-k="on" checked> حدث انتظار في يوم التقديم</label></div>
+    <div class="out"></div>`;
+  const g = k => $(`[data-k="${k}"]`, el);
+  const tm = v => { const [h, m] = String(v || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN; };
+  const hhmm = m => `${String(Math.floor(m % 1440 / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const dayW = d => d === 0 ? 'اليوم' : d === 1 ? 'غدًا' : d === 2 ? 'بعد غد' : `بعد ${days(d)}`;
+  const at = m => `<span class="nw"><bdi dir="ltr">${hhmm(m)}</bdi> ${dayW(Math.floor(m / 1440))}</span>`;
+  const calc = () => {
+    const p = P[g('p').value], s = tm(g('s').value), a = tm(g('a').value), b = tm(g('b').value), on = g('on').checked;
+    const out = $('.out', el);
+    g('a').disabled = g('b').disabled = !on;
+    if (!Number.isFinite(s)) { out.innerHTML = '<p class="small">وقت التقديم مطلوب.</p>'; return; }
+    const R0 = s + p[1], X0 = s + p[2];
+    let pause = 0;
+    if (on) {
+      if (!Number.isFinite(a) || !Number.isFinite(b) || a < s || b <= a) { out.innerHTML = '<p class="small"><span class="stat amber">الأوقات تحتاج مراجعة</span> الانتظار يبدأ بعد تقديم الطلب، وينتهي بعد أن يبدأ، في اليوم نفسه.</p>'; return; }
+      if (a >= X0) { out.innerHTML = '<p class="small"><span class="stat amber">الأوقات تحتاج مراجعة</span> الانتظار هنا يبدأ بعد موعد الحل الأصلي، والمثال يحتاج انتظارًا قبله.</p>'; return; }
+      pause = b - a;
+    }
+    const X1 = X0 + pause;
+    out.innerHTML = `<div class="kpis k3" style="margin-top:12px">
+        <div><dt>موعد الحل الأصلي</dt><dd style="direction:rtl">${at(X0)}</dd></div>
+        <div><dt>دقائق الإيقاف في السجل</dt><dd><bdi dir="ltr">${pause}</bdi></dd></div>
+        <div><dt>موعد الحل الآن</dt><dd class="green" style="direction:rtl">${at(X1)}</dd></div>
+      </div>
+      <p class="small" style="margin:10px 0 0">${pause ? `<span class="stat green">الانتظار لا يُحسب على المكتب</span> انتظر الطلب صاحبه ${hours(Math.floor(pause / 60))}${pause % 60 ? ` و${mins(pause % 60)}` : ''}، فتحرك الموعد بالقدر نفسه. ولو استمرت الساعة أثناء الانتظار، لقيس الفريق مقابل ${at(X0)} وخسر ${mins(pause)} لم يكن العمل فيها بيده، وخلال شهر يتعلم الكف عن السؤال والتخمين بدلًا منه.` : 'بلا انتظار: الموعد كما هو، والساعة تعمل من لحظة التقديم.'}</p>
+      <p class="small soft" style="margin:8px 0 0">وللاستجابة ساعتها المنفصلة، وموعدها الأصلي هنا ${at(R0)}. والإيقاف يُضاف إلى الموعدين ما دامت الساعتان تعملان.</p>`;
+  };
+  el.addEventListener('input', calc); el.addEventListener('change', calc); calc();
+};
+
+// الملاحظة الخارجية: رد بالبريد أم تحويل؟
+W.portal = el => {
+  const OW = ['خالد (مدير المحافظ)', 'م. سارة العتيبي (مدير مشروع)'];
+  const NOTE = 'تأخر توريد المصاعد يهدد موعد التسليم';
+  let act = '';
+  el.innerHTML = `<h3 class="wt">ماذا نفعل بالملاحظة الخارجية؟</h3><p class="soft small">مثال توضيحي: تقرير سير عمل من استشاري وصل إلى صندوق التقارير الواردة.</p>
+    <div class="inrep"><b>تقرير سير العمل الشهري</b> <span class="small soft">· شركة الإنشاءات النموذجية · <bdi dir="ltr">RPT-0042</bdi></span><br><span class="small">الملاحظة: ${NOTE}.</span> <span class="tagx">لم تُفحص</span></div>
+    <div class="presets" style="margin-top:10px"><button class="chip" data-a="mail">رد بالبريد</button><button class="chip" data-a="issue">تحويل إلى مشكلة</button><button class="chip" data-a="risk">تحويل إلى خطر</button></div>
+    <div class="form own" hidden style="margin-top:10px"><label style="grid-column:1/-1">المالك المسمّى<select data-k="o">${OW.map((o, i) => `<option value="${i}">${o}</option>`).join('')}</select></label></div>
+    <div class="out"></div>`;
+  const draw = () => {
+    const out = $('.out', el);
+    $('.own', el).hidden = !(act === 'issue' || act === 'risk');
+    if (!act) { out.innerHTML = '<p class="small soft" style="margin:10px 0 0">يُختار ما يحدث للملاحظة، ثم تُتتبَّع السلسلة كما يتتبعها المدقق.</p>'; return; }
+    const own = OW[+$('[data-k="o"]', el).value], kind = act === 'risk' ? 'خطر' : 'مشكلة';
+    const steps = act === 'mail'
+      ? [[1, 'الملاحظة الخارجية', 'التقرير في صندوق الوارد'], [1, 'من قرأها', 'قارئ التقرير'], [0, 'القرار', 'في سلسلة رسائل بريد، خارج المنصة'], [0, 'المسؤول اليوم', 'لا مالك مسمّى']]
+      : [[1, 'الملاحظة الخارجية', 'التقرير في صندوق الوارد، ورابط دائم إليه'], [1, 'من قرأها', 'قارئ التقرير'], [1, 'القرار', `تحويلها إلى ${kind}`], [1, 'المسؤول اليوم', own]];
+    out.innerHTML = `${act === 'mail' ? '' : `<p class="small" style="margin:10px 0 0">${kind === 'خطر' ? 'خطر' : 'مشكلة'} جديد${kind === 'مشكلة' ? 'ة' : ''} بعنوان: <b>من تقرير <bdi dir="ltr">RPT-0042</bdi>: ${NOTE}</b></p>`}
+      <ol class="chain">${steps.map(s => `<li class="${s[0] ? 'ok' : 'br'}"><b>${s[1]}</b><span class="small">${s[2]}</span></li>`).join('')}</ol>
+      <p class="small" style="margin:0">${act === 'mail' ? '<span class="stat red">السلسلة انقطعت</span> انتهت في بريد أحدهم، ولن يجد المدقق بعد ستة أشهر من قرر ماذا، ولا من المسؤول اليوم.' : '<span class="stat green">السلسلة سليمة</span> من الملاحظة الخارجية إلى مالك مسمّى، وهذا ما يجعل الشاشة منصة حوكمة لا مخزن وثائق.'}</p>
+      <p class="small soft" style="margin:8px 0 0">والمرفق موسوم «لم تُفحص» لأن ماسح الملفات غير مفعّل في هذه البيئة، والمنصة لا تمرره على أنه آمن.</p>`;
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; act = b.dataset.a; $$('[data-a]', el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  el.addEventListener('change', draw);
+  draw();
+};
+
+// أين مكان الجواب: دليل المنتج أم قاعدة المعرفة؟
+W.kbsort = el => sortWidget(el, {
+  kb: { name: 'أين مكان الجواب؟', cats: ['دليل المنتج', 'قاعدة المعرفة'], items: [
+    ['ماذا يحدث لساعتي مستوى الخدمة حين ينتقل الطلب إلى «بانتظار صاحب الطلب»؟', 0, 'سؤال عن تصرف البرنامج نفسه: الساعتان تتوقفان. مكانه دليل المنتج.'],
+    ['من أين نبدأ صباح الأحد في جهتنا؟', 1, 'طريقة عمل هذه المنظمة، تكتبها الجهة لنفسها. ومثال الشاشة مقالة «البدء في المنصة».'],
+    ['كيف نضيف مشروعًا جديدًا عندنا؟', 1, 'من الأسئلة الشائعة في قاعدة المعرفة بمثال الدرس: كيف تعمل الجهة، لا كيف يعمل البرنامج.'],
+    ['كم محاولة فاشلة تقفل الحساب في الإعداد الافتراضي؟', 0, 'قاعدة يطبقها البرنامج (5 محاولات و15 دقيقة)، فمكانها دليل المنتج.'],
+    ['من يعتمد تقارير الاستشاريين في إدارتنا قبل قبولها؟', 1, 'قرار تنظيمي داخلي له مالكه ودورة مراجعته، فمكانه قاعدة المعرفة.'],
+    ['هل ينفذ الوكيل إجراءً دون اعتماد؟', 0, 'سلوك البرنامج: الوكيل لا ينفذ شيئًا من تلقاء نفسه. مكانه دليل المنتج.']
+  ] }
+}, 'دليل المنتج أم قاعدة المعرفة؟');
+
+// الوكيل يقترح، والاعتماد والتنفيذ وسجل التدقيق
+W.agent = el => {
+  const AC = [['تحديث جدول مشروع متأخر', 'تحرير الجداول'], ['تسجيل قراءة مؤشر متأخرة', 'إدخال البيانات'], ['اعتماد مستخلص معلّق', 'اعتماد المستخلصات']];
+  let run = 0;
+  el.innerHTML = `<h3 class="wt">ما الذي يُنفَّذ؟</h3><p class="soft small">مثال توضيحي: الإجراءات الثلاثة من صنع المرجع، والقواعد من الدرس.</p>
+    <div class="form"><label style="grid-column:1/-1">الهدف في جملة واحدة<input type="text" data-k="goal" value="أين تتعرض محفظتي للخطر؟"></label></div>
+    <p class="small" style="margin:12px 0 6px"><b>إجراءات اقترحها الوكيل</b>، ولكل منها خانة اعتماد:</p>
+    <div class="checks">${AC.map((a, i) => `<label class="small"><input type="checkbox" data-i="${i}"><span>${a[0]}<br><span class="soft">يحتاج صلاحية «${a[1]}»</span></span></label>`).join('')}</div>
+    <div class="form" style="margin-top:10px"><label style="grid-column:1/-1">الصلاحيات لحظة التنفيذ<select data-k="role"><option value="-1">لم يتغير الدور: كل الصلاحيات قائمة</option>${AC.map((a, i) => `<option value="${i}">تغيّر الدور: سُحبت «${a[1]}»</option>`).join('')}</select></label></div>
+    <div class="presets" style="margin-top:12px"><button class="btn" data-x="run">تنفيذ ما اعتُمد</button><button class="btn ghost" data-x="close">إغلاق الصفحة دون اعتماد</button></div>
+    <div class="out small"></div>
+    <p class="small" style="margin:14px 0 4px"><b>سجل التدقيق</b></p><ol class="log small"><li class="soft">لا تشغيلات بعد.</li></ol>`;
+  el.addEventListener('click', e => {
+    const x = e.target.closest('[data-x]'); if (!x) return;
+    const goal = $('[data-k="goal"]', el).value.trim(), out = $('.out', el), log = $('.log', el);
+    if (!goal) { out.innerHTML = '<p style="margin:10px 0 0"><span class="stat amber">الهدف مطلوب</span> الوكيل يبدأ بهدف في جملة واحدة، ويُحفظ الهدف مع التشغيل.</p>'; return; }
+    const appr = $$('[data-i]', el).map(c => c.checked), role = +$('[data-k="role"]', el).value;
+    if (x.dataset.x === 'close') appr.fill(false);
+    const res = AC.map((a, i) => !appr[i] ? [0, `${a[0]}: لم يُنفَّذ، لأنه لم يُعتمد.`] : role === i ? [2, `${a[0]}: لم يمضِ، فالصلاحية «${a[1]}» تُراجَع لحظة التنفيذ ولم تعد قائمة.`] : [1, `${a[0]}: نُفّذ بعد الاعتماد، والصلاحية قائمة لحظة التنفيذ.`]);
+    const done = res.filter(r => r[0] === 1).length;
+    out.innerHTML = `<p style="margin:10px 0 6px"><span class="stat ${done ? 'green' : ''}">${done ? `نُفّذ ${plural(done, 'إجراء واحد', 'إجراءان', 'إجراءات', 'إجراءً')}` : 'لم يُنفَّذ شيء'}</span></p><ul style="margin:0">${res.map(r => `<li>${r[1]}</li>`).join('')}</ul>`;
+    run++;
+    if (run === 1) log.innerHTML = '';
+    log.insertAdjacentHTML('afterbegin', `<li><b>تشغيل ${run}</b> · الهدف: «${esc(goal)}» · ${x.dataset.x === 'close' ? 'أُغلقت الصفحة دون اعتماد' : `معتمد ${appr.filter(Boolean).length} من 3`} · نُفّذ ${done}</li>`);
+    $$('[data-i]', el).forEach(c => c.checked = false);
+  });
+};
+
+// لوحة صحة التكاملات: الصادقة مقابل المجمّلة
+W.health = el => {
+  const R = [
+    ['ok', 'قاعدة البيانات', 'الأساس والمستأجر يستجيبان · <bdi dir="ltr">16ms</bdi>'],
+    ['ok', 'المجدول', 'الحلقة حية؛ آخر نبضة <bdi dir="ltr">04:58:34</bdi> بتوقيت <bdi dir="ltr">UTC</bdi>'],
+    ['off', 'البريد <bdi dir="ltr">(SMTP)</bdi>', 'غير مهيأ؛ البريد يذهب لصندوق متتبَّع'],
+    ['sim', 'الدخول الموحد <bdi dir="ltr">(OIDC)</bdi>', 'وضع المحاكاة: مصدر هوية داخلي تجريبي'],
+    ['off', 'مزامنة الدليل', 'المزامنة معطلة'],
+    ['off', '<bdi dir="ltr">LDAP</bdi>', 'المصادقة محلية فقط'],
+    ['sim', 'الرسائل النصية', 'وضع المحاكاة: الرسائل تُدوَّن في ملف محلي'],
+    ['off', 'ترحيل سجلات الأمن <bdi dir="ltr">(SIEM)</bdi>', 'الترحيل معطل'],
+    ['off', 'فاحص الملفات <bdi dir="ltr">(ClamAV)</bdi>', 'غير مفعّل؛ ملفات البوابة توسم «لم تُفحص»'],
+    ['off', 'محرك المساعد', 'لا مفتاح؛ المحرك المحلي يجيب'],
+    ['sim', 'اعتماد', 'محاكاة <bdi dir="ltr">(sandbox)</bdi>؛ لا نداء خارجيًا في هذا الإصدار'],
+    ['sim', 'نفاذ', 'محاكاة: رمز تحقق محلي']
+  ];
+  const ST = { ok: ['سليم', 'green'], off: ['غير مفعّل', ''], sim: ['محاكاة', 'amber'] };
+  let f = 'all';
+  el.innerHTML = `<h3 class="wt">صحة التكاملات</h3><p class="soft small">الصفوف كما في مثال الدرس. والألوان هنا للتمييز في المرجع.</p>
+    <div class="presets"><button class="chip on" data-f="all">الكل (${R.length})</button>${Object.entries(ST).map(([k, s]) => `<button class="chip" data-f="${k}">${s[0]} (${R.filter(r => r[0] === k).length})</button>`).join('')}</div>
+    <div class="checks" style="margin-top:8px"><label class="small"><input type="checkbox" data-k="pretty"> لو كانت اللوحة تُجمّل الحالات</label></div>
+    <ul class="hl"></ul><div class="out small"></div>`;
+  const draw = () => {
+    const pretty = $('[data-k="pretty"]', el).checked;
+    $$('[data-f]', el).forEach(b => b.disabled = pretty);
+    const rows = pretty ? R : R.filter(r => f === 'all' || r[0] === f);
+    $('.hl', el).innerHTML = rows.map(r => { const s = pretty ? ST.ok : ST[r[0]]; return `<li><span class="stat sm ${s[1]}">${s[0]}</span><b>${r[1]}</b><span class="small soft">${pretty ? 'متصل' : r[2]}</span></li>`; }).join('');
+    $('.out', el).innerHTML = pretty
+      ? '<p style="margin:8px 0"><span class="stat red">لوحة لا تُصدَّق</span> كل شيء أخضر: العرض يمضي بسلاسة ولا أحد يسأل. ثم بعد أشهر من التنفيذ يحاول أحدهم التقديم عبر «اعتماد»، فيكتشف أن التكامل لم يبنه أحد قط، ويصير كل صف أخضر هنا موضع شك دفعة واحدة.</p>'
+      : '<p style="margin:8px 0">«المحاكاة تقول إنها محاكاة»: لا تُعرض بيئة اختبار كاتصال إنتاج عامل. وللوحة ست حالات، ثلاث منها في هذا المثال. وهي لمدير النظام وحده، ولا تسمي الجهاز: لا معرّف مضيف ولا عملية.</p>';
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b || b.disabled) return; f = b.dataset.f; $$('[data-f]', el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  el.addEventListener('change', draw);
+  draw();
+};
+
 route();
 }
